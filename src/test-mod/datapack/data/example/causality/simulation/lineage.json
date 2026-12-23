@@ -1,0 +1,60 @@
+{
+  "provider": "sect:atlas",
+  "language": "zh_cn",
+  "sample_ticks": 100,
+  "world_ticks": 0,
+  "local_radius": 0,
+  "sect_type": "example:sect",
+  "tiers": {
+    "continent": {
+      "interval": 100,
+      "budget": 2
+    },
+    "domain": {
+      "interval": 50,
+      "budget": 8
+    },
+    "local": {
+      "interval": 20,
+      "budget": 32
+    }
+  },
+  "regional_history": {
+    "every": "50y",
+    "choices": [
+      "山泽开辟",
+      "诸家结盟",
+      "迁民立城"
+    ],
+    "milestones": {
+      "causality:history_start": [
+        "诸家开山",
+        "山泽开辟"
+      ]
+    },
+    "entities": [
+      {
+        "id": "old_hall",
+        "kind": "ruin",
+        "names": [
+          "{era}遗殿",
+          "古剑台"
+        ],
+        "lifespan": "30y",
+        "requires": [
+          "causality:history_start"
+        ]
+      },
+      {
+        "id": "successor",
+        "predecessor": "old_hall",
+        "kind": "inheritance",
+        "names": [
+          "剑台遗卷"
+        ],
+        "lifespan": "10y"
+      }
+    ]
+  },
+  "offline_ticks": 100
+}

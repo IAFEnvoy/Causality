@@ -1,0 +1,47 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "months": 0
+  },
+  "rules": [
+    {
+      "id": "month",
+      "every": "1mo",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "months",
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan",
+      "on": "example:plan",
+      "then": [
+        {
+          "type": "causality:schedule",
+          "value": [
+            "next",
+            "1mo",
+            "example:done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "on": "example:done",
+      "then": [
+        {
+          "type": "causality:chronicle",
+          "value": "一月之约已至。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "title": "宗门兴亡录",
+  "author": "舆图司",
+  "price": 1,
+  "chapters": [
+    {
+      "id": "example:inherit",
+      "before": "350y",
+      "choices": [
+        {
+          "text": "山门易主，旧脉断绝。",
+          "signal": "example:inherit"
+        }
+      ]
+    },
+    {
+      "id": "example:destroy",
+      "before": "200y",
+      "choices": [
+        {
+          "text": "诸宗相争，一门覆灭。",
+          "signal": "example:destroy"
+        }
+      ]
+    },
+    {
+      "id": "example:found",
+      "before": "50y",
+      "choices": [
+        {
+          "text": "有门人别立一派。",
+          "signal": "example:found"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "scope": {
+    "kind": "local"
+  },
+  "facts": {
+    "seen": false
+  },
+  "rules": [
+    {
+      "id": "discover",
+      "on": "causality:local_active",
+      "when": {
+        "type": "causality:fact",
+        "value": [
+          "seen",
+          false
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "seen",
+            true
+          ]
+        }
+      ]
+    }
+  ]
+}

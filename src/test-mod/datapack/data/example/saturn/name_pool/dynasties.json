@@ -1,0 +1,34 @@
+{
+  "slots": {
+    "first": [
+      "example:dynasties/first/tai",
+      "example:dynasties/first/yuan",
+      "example:dynasties/first/xuan",
+      "example:dynasties/first/yong",
+      "example:dynasties/first/jing",
+      "example:dynasties/first/cheng",
+      "example:dynasties/first/tian",
+      "example:dynasties/first/zhao",
+      "example:dynasties/first/qing",
+      "example:dynasties/first/jian"
+    ],
+    "last": [
+      "example:dynasties/last/chu",
+      "example:dynasties/last/he",
+      "example:dynasties/last/ning",
+      "example:dynasties/last/ping",
+      "example:dynasties/last/ming",
+      "example:dynasties/last/an",
+      "example:dynasties/last/xing",
+      "example:dynasties/last/tai",
+      "example:dynasties/last/xi",
+      "example:dynasties/last/long"
+    ]
+  },
+  "patterns": [
+    {
+      "id": "example:dynasties",
+      "pattern": "{first} {last}"
+    }
+  ]
+}

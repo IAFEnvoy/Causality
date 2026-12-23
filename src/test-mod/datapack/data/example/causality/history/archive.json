@@ -1,0 +1,45 @@
+{
+  "title": "河港小史",
+  "author": "港务厅",
+  "price": 2,
+  "chapters": [
+    {
+      "id": "example:coast",
+      "before": 2400,
+      "choices": [
+        {
+          "text": "第一卷 · 潮水\n\n海潮退去，旧港重开。红队接管码头。",
+          "signal": "example:red",
+          "views": {
+            "example:boatman": "我在旧港看见红旗。有人说，是红队连夜疏通了港口。"
+          }
+        },
+        {
+          "text": "第一卷 · 潮水\n\n沙洲东移，蓝队勘定新航道。",
+          "signal": "example:blue",
+          "views": {
+            "example:boatman": "蓝队天亮前就往东去了。听说那边有条新水路。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "example:charter",
+      "before": 120,
+      "choices": [
+        {
+          "text": "第二卷 · 公约\n\n两岸签下竞渡公约。若逢大风，港务厅可下令停赛。",
+          "signal": "example:charter"
+        }
+      ]
+    }
+  ],
+  "authors": {
+    "example:boatman": {
+      "name": "老舟子",
+      "title": "渡口见闻",
+      "price": 1,
+      "loan_ticks": 2400
+    }
+  }
+}

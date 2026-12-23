@@ -1,0 +1,147 @@
+{
+  "title": "河港十年志",
+  "author": "河港县署",
+  "price": 2,
+  "chapters": [
+    {
+      "id": "example:year_1",
+      "before": 1000,
+      "choices": [
+        {
+          "text": "第1年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第1年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_2",
+      "before": 900,
+      "choices": [
+        {
+          "text": "第2年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第2年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_3",
+      "before": 800,
+      "choices": [
+        {
+          "text": "第3年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第3年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_4",
+      "before": 700,
+      "choices": [
+        {
+          "text": "第4年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第4年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_5",
+      "before": 600,
+      "choices": [
+        {
+          "text": "第5年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第5年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_6",
+      "before": 500,
+      "choices": [
+        {
+          "text": "第6年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第6年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_7",
+      "before": 400,
+      "choices": [
+        {
+          "text": "第7年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第7年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_8",
+      "before": 300,
+      "choices": [
+        {
+          "text": "第8年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第8年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_9",
+      "before": 200,
+      "choices": [
+        {
+          "text": "第9年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第9年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    },
+    {
+      "id": "example:year_10",
+      "before": 100,
+      "choices": [
+        {
+          "text": "第10年春，上游连雨，河水漫滩。",
+          "signal": "example:wet"
+        },
+        {
+          "text": "第10年春，春汛未至，河床露石。",
+          "signal": "example:dry"
+        }
+      ]
+    }
+  ]
+}

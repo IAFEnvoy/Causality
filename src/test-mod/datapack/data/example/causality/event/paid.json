@@ -1,0 +1,453 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "phase": "open",
+    "players": "",
+    "count": 0,
+    "round": 0,
+    "extended": false,
+    "trained": false
+  },
+  "rules": [
+    {
+      "id": "start",
+      "on": "causality:world_ready",
+      "then": [
+        {
+          "type": "causality:schedule",
+          "value": [
+            "close",
+            1200,
+            "example:close"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "enter",
+      "on": "example:enter",
+      "then": [
+        {
+          "type": "causality:join",
+          "value": "players"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": {
+            "views": {
+              "example:archive": "{name} 在河港杯登记参赛。",
+              "example:boatman": "有人说，{name} 也来渡口试船了。"
+            }
+          }
+        },
+        {
+          "type": "causality:deposit",
+          "value": [
+            "entry",
+            2
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:not",
+            "value": {
+              "type": "causality:member",
+              "value": "players"
+            }
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "count",
+              64
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "leave",
+      "on": "example:leave",
+      "then": [
+        {
+          "type": "causality:withdraw",
+          "value": "players"
+        },
+        {
+          "type": "causality:refund",
+          "value": "entry"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:member",
+            "value": "players"
+          }
+        ]
+      }
+    },
+    {
+      "id": "count",
+      "changed": "players",
+      "then": [
+        {
+          "type": "causality:attendance",
+          "value": [
+            "players",
+            "count"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postpone",
+      "on": "example:close",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "extended",
+            true
+          ]
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "close",
+            1200,
+            "example:close"
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "报名未满四人，竞赛延期。"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "count",
+              4
+            ]
+          },
+          {
+            "type": "causality:fact",
+            "value": [
+              "extended",
+              false
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "cancel",
+      "on": "example:close",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "cancelled"
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "再度未满四人，本届河港杯停办。"
+        },
+        {
+          "type": "causality:refund_all",
+          "value": "entry"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "count",
+              4
+            ]
+          },
+          {
+            "type": "causality:fact",
+            "value": [
+              "extended",
+              true
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "start_round",
+      "on": "example:close",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "running"
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:race"
+        },
+        {
+          "type": "causality:collect",
+          "value": "entry"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:ge",
+            "value": [
+              "count",
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "race",
+      "on": "example:race",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "round",
+            1
+          ]
+        },
+        {
+          "type": "causality:standings",
+          "value": [
+            "players",
+            "round",
+            100
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:checkpoint"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "running"
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "round",
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "next",
+      "on": "example:checkpoint",
+      "then": [
+        {
+          "type": "causality:schedule",
+          "value": [
+            "race",
+            200,
+            "example:race"
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:lt",
+            "value": [
+              "round",
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "end",
+      "on": "example:checkpoint",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "finished"
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "三轮竞渡结束，榜首可领取金锭。"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "round",
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "reward",
+      "on": "example:claim",
+      "then": [
+        {
+          "type": "causality:claim",
+          "value": "players"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{name} 以三轮总分夺魁，领取金锭。"
+        },
+        {
+          "type": "causality:saturn",
+          "value": {
+            "type": "saturn:give_item",
+            "stack": {
+              "id": "minecraft:gold_ingot"
+            }
+          }
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "finished"
+            ]
+          },
+          {
+            "type": "causality:winner",
+            "value": "players"
+          },
+          {
+            "type": "causality:not",
+            "value": {
+              "type": "causality:claimed",
+              "value": "players"
+            }
+          },
+          {
+            "type": "causality:online",
+            "value": true
+          },
+          {
+            "type": "causality:saturn",
+            "value": {
+              "type": "saturn:always"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "practice",
+      "on": "example:practice",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "trained",
+            true
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:member",
+            "value": "players"
+          },
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:fact",
+            "value": [
+              "trained",
+              false
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "scope": {
+    "kind": "player"
+  },
+  "facts": {
+    "visited": false
+  },
+  "rules": [
+    {
+      "id": "mark_first_visit",
+      "on": "causality:player_ready",
+      "when": {
+        "type": "causality:fact",
+        "value": [
+          "visited",
+          false
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "visited",
+            true
+          ]
+        }
+      ]
+    }
+  ]
+}

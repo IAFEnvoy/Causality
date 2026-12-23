@@ -1,0 +1,8 @@
+license="All Rights Reserved"
+[[mods]]
+modId="causality_atlas_fixture"
+version="1.0.0"
+displayName="Causality GameTest dimension fixture"
+
+[[mixins]]
+config="causality_atlas_fixture.mixins.json"

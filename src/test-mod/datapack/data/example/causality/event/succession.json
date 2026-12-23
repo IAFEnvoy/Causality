@@ -1,0 +1,95 @@
+{
+  "scope": {
+    "kind": "object",
+    "type": "example:realm",
+    "select": {
+      "type": "causality:one"
+    }
+  },
+  "facts": {},
+  "rules": [
+    {
+      "id": "replace",
+      "on": "example:replace",
+      "then": [
+        {
+          "type": "causality:retire",
+          "value": "self"
+        },
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:realm",
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fork",
+      "on": "example:split",
+      "then": [
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "power",
+            -15
+          ]
+        },
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "wealth",
+            -300
+          ]
+        },
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:realm",
+            1
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{self}内乱，支脉另立{created}。"
+        }
+      ],
+      "level": "major",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:stat",
+            "value": [
+              "wealth",
+              "ge",
+              800
+            ]
+          },
+          {
+            "type": "causality:capacity",
+            "value": "example:realm"
+          }
+        ]
+      }
+    },
+    {
+      "id": "calamity",
+      "on": "example:disaster",
+      "then": [
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "power",
+            -25
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{region}岁荒，{self}国势渐衰。"
+        }
+      ]
+    }
+  ]
+}

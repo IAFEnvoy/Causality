@@ -1,0 +1,12 @@
+{
+  "calendar": "example:gregorian",
+  "entries": [
+    "example:gregorian"
+  ],
+  "history": {
+    "definition": "example:gregorian",
+    "simulation": {
+      "duration": "1y"
+    }
+  }
+}

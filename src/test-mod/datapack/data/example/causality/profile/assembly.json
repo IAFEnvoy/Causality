@@ -1,0 +1,15 @@
+{
+  "entries": [
+    "example:assembly",
+    "example:hosts"
+  ],
+  "objects": [
+    "example:outpost",
+    "example:sect"
+  ],
+  "name_pools": [
+    "example:realms"
+  ],
+  "name_language": "zh_cn",
+  "simulation": "example:tiers"
+}

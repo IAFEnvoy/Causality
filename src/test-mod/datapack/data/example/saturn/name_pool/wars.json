@@ -1,0 +1,26 @@
+{
+  "slots": {
+    "first": [
+      "example:wars/first/red",
+      "example:wars/first/azure",
+      "example:wars/first/black",
+      "example:wars/first/white",
+      "example:wars/first/frost",
+      "example:wars/first/falling"
+    ],
+    "last": [
+      "example:wars/last/water",
+      "example:wars/last/cliff",
+      "example:wars/last/sand",
+      "example:wars/last/sea",
+      "example:wars/last/river",
+      "example:wars/last/ridge"
+    ]
+  },
+  "patterns": [
+    {
+      "id": "example:wars",
+      "pattern": "{first} {last}"
+    }
+  ]
+}

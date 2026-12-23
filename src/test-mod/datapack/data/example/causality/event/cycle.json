@@ -1,0 +1,82 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "round": 0,
+    "omen": 0
+  },
+  "rules": [
+    {
+      "id": "crisis",
+      "every": "500y",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "round",
+            1
+          ]
+        },
+        {
+          "type": "causality:roll",
+          "value": [
+            "omen",
+            "mandate",
+            "round",
+            100
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:resolve"
+        }
+      ]
+    },
+    {
+      "id": "dynasty",
+      "on": "example:resolve",
+      "when": {
+        "type": "causality:ge",
+        "value": [
+          "omen",
+          65
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:chronicle",
+          "value": "诸侯会盟，推举新主。"
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:unify"
+        }
+      ]
+    },
+    {
+      "id": "proclaim",
+      "on": "example:unify",
+      "then": [
+        {
+          "type": "causality:change_era",
+          "value": "dynasty"
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "on": "causality:era_changed",
+      "when": {
+        "type": "causality:era",
+        "value": "dynasty"
+      },
+      "then": [
+        {
+          "type": "causality:chronicle",
+          "value": "颁历天下，改元{era}。"
+        }
+      ]
+    }
+  ]
+}

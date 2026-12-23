@@ -1,0 +1,19 @@
+{
+  "system": {
+    "type": "causality:fixed",
+    "ticks_per_day": 20,
+    "days_per_month": 30,
+    "months_per_year": 12
+  },
+  "epoch": {
+    "month": 1,
+    "day": 1
+  },
+  "eras": [
+    {
+      "id": "initial",
+      "name": "初始",
+      "start_year": -999
+    }
+  ]
+}

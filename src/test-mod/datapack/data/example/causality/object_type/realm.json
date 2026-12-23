@@ -1,0 +1,23 @@
+{
+  "names": "example:realms",
+  "facts": {
+    "wealth": 500,
+    "power": 50
+  },
+  "growth": {
+    "wealth": [
+      "1y",
+      2,
+      4500,
+      "example:surplus"
+    ]
+  },
+  "limit": 24,
+  "regions": [
+    "北原",
+    "南岭",
+    "东海",
+    "西洲",
+    "中州"
+  ]
+}

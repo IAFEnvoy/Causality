@@ -1,0 +1,121 @@
+{
+  "scope": {
+    "kind": "object",
+    "type": "example:realm",
+    "select": {
+      "type": "causality:pair"
+    }
+  },
+  "facts": {},
+  "rules": [
+    {
+      "id": "treaty",
+      "on": "example:treaty",
+      "then": [
+        {
+          "type": "causality:relate",
+          "value": "ally"
+        },
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "power",
+            10
+          ]
+        },
+        {
+          "type": "causality:target_add",
+          "value": [
+            "power",
+            10
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{self}与{target}结盟。"
+        }
+      ],
+      "when": {
+        "type": "causality:not",
+        "value": {
+          "type": "causality:relation",
+          "value": "ally"
+        }
+      }
+    },
+    {
+      "id": "conquest",
+      "on": "example:war",
+      "then": [
+        {
+          "type": "causality:event_name",
+          "value": {
+            "pool": "example:wars",
+            "patterns": [
+              {
+                "zh_cn": "{region}之役",
+                "en_us": "Battle of {region}"
+              },
+              {
+                "zh_cn": "{self}东征",
+                "en_us": "{self} Expedition"
+              },
+              {
+                "zh_cn": "{era}之乱",
+                "en_us": "{era} Rebellion"
+              },
+              {
+                "zh_cn": "{stem}会战",
+                "en_us": "Battle of {stem}"
+              }
+            ]
+          }
+        },
+        {
+          "type": "causality:relate",
+          "value": "enemy"
+        },
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "power",
+            10
+          ]
+        },
+        {
+          "type": "causality:retire",
+          "value": "target"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{event}，{self}灭{target}。"
+        },
+        {
+          "type": "causality:change_era",
+          "value": "conquest"
+        }
+      ],
+      "level": "major",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:not",
+            "value": {
+              "type": "causality:relation",
+              "value": "ally"
+            }
+          },
+          {
+            "type": "causality:stat",
+            "value": [
+              "power",
+              "ge",
+              40
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

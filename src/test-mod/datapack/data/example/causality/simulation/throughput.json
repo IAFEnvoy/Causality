@@ -1,0 +1,28 @@
+{
+  "tiers": {
+    "world": {
+      "interval": 10,
+      "budget": 128
+    },
+    "region": {
+      "interval": 4,
+      "budget": 128
+    },
+    "local": {
+      "interval": 2,
+      "budget": 128
+    }
+  },
+  "regional_history": {
+    "every": "2t",
+    "choices": [
+      "平年",
+      "丰年"
+    ],
+    "milestones": {
+      "example:setup": [
+        "灾年"
+      ]
+    }
+  }
+}

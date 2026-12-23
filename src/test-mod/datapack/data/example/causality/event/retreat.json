@@ -1,0 +1,73 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "herbs": 0,
+    "batches": 0
+  },
+  "rules": [
+    {
+      "id": "gather",
+      "every": "1mo",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "herbs",
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "refine",
+      "every": "1y",
+      "when": {
+        "type": "causality:ge",
+        "value": [
+          "herbs",
+          12
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "herbs",
+            -12
+          ]
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "furnace",
+            "3d",
+            "example:open_furnace"
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "十二月药材齐备，封炉炼丹。"
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "on": "example:open_furnace",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "batches",
+            1
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "三日火候已足，开炉收丹。"
+        }
+      ]
+    }
+  ]
+}

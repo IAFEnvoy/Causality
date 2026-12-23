@@ -1,0 +1,239 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.151'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+
+    exclude("src/generated/**/.cache")
+}
+
+repositories {
+    maven { url = 'https://cursemaven.com'; content { includeGroup 'curse.maven' } }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+def tutorial = tasks.register('tutorialZip', Zip) {
+    from 'src/test-mod/datapack'
+    includeEmptyDirs = false
+    archiveFileName = 'causality-tutorial.zip'
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+}
+tasks.named('assemble') { dependsOn tutorial }
+
+def fixtures = sourceSets.create('testMod') {
+    java.setSrcDirs(['src/test-mod/java'])
+    resources.setSrcDirs(['src/test-mod/resources', 'src/test-mod/datapack'])
+}
+fixtures.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+fixtures.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+
+def atlasFixture = sourceSets.create('atlasFixture') {
+    java.setSrcDirs(['src/test-mod/fixtures/atlas/java'])
+    resources.setSrcDirs(['src/test-mod/fixtures/atlas/resources'])
+}
+atlasFixture.compileClasspath += sourceSets.main.compileClasspath
+def withoutSect = project.hasProperty('withoutSect')
+def rollbackProbe = project.hasProperty('rollbackProbe')
+if (rollbackProbe) fixtures.java.srcDir('src/test-mod/integration/rollback/java')
+def testClientGameDirectory = project.findProperty('causalityTestClientGameDirectory') ?: 'run-test-client'
+def testClientUsername = project.findProperty('causalityTestClientUsername')
+
+neoForge {
+    version = project.neo_version
+
+    mods {
+        causality { sourceSet(sourceSets.main) }
+        causality_test { sourceSet(fixtures) }
+        causality_atlas_fixture { sourceSet(atlasFixture) }
+    }
+
+    runs {
+        client {
+            client()
+            loadedMods = [mods.causality]
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        testClient {
+            client()
+            loadedMods = [mods.causality, mods.causality_test]
+            taskBefore(tasks.named('classes'))
+            taskBefore(tasks.named(fixtures.classesTaskName))
+            gameDirectory = file(testClientGameDirectory)
+            ideName = 'Test Client'
+            systemProperty 'fml.debugLoading', 'true'
+            if (testClientUsername) {
+                programArgument '--username'
+                programArgument testClientUsername
+            }
+        }
+
+        server {
+            server()
+            loadedMods = [mods.causality]
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            loadedMods = [mods.causality, mods.causality_test] + (withoutSect ? [] : [mods.causality_atlas_fixture])
+            if (!withoutSect) taskBefore(tasks.named(atlasFixture.classesTaskName))
+            gameDirectory = layout.buildDirectory.dir(rollbackProbe ? 'rollback-probe' : 'run-game-test').get().asFile
+            taskBefore(tasks.named(fixtures.classesTaskName))
+            systemProperty 'causality.testTutorial', 'true'
+            programArguments.addAll '--tests', (rollbackProbe ? 'causality:rollback_probe' : 'causality:*')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            clientData()
+            loadedMods = [mods.causality]
+            programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    if (rollbackProbe) {
+        def jars = fileTree('build/rollback-libs') { include '*.jar' }
+        testModImplementation jars
+        localRuntime jars
+    }
+    implementation 'curse.maven:jupiter-1072905:8621734'
+    implementation 'curse.maven:saturn-lib-1767455:10542352'
+
+    if (withoutSect) compileOnly "curse.maven:sect-1839146:10542943"
+    else implementation "curse.maven:sect-1839146:10542943"
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+
+// Plain Java regression tests: use Gradle's mapped classpath, never load a test mod.
+def standaloneSuite = sourceSets.create('standalone') {
+    java.setSrcDirs(['src/test-mod/standalone/java'])
+}
+standaloneSuite.compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+standaloneSuite.runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+def standalone = tasks.register('standaloneTest') {
+    group = 'verification'
+    description = 'Run the standalone regression suite without launching Minecraft.'
+}
+[
+    spatialScheduleTest: 'com.iafenvoy.causality.runtime.SpatialScheduleTest',
+    eventStoreTest: 'com.iafenvoy.causality.runtime.EventStoreTests',
+    regionalHistoryTest: 'com.iafenvoy.causalitytest.RegionalHistoryStandaloneTest'
+].each { taskName, entry ->
+    def runner = tasks.register(taskName, JavaExec) {
+        group = 'verification'
+        classpath = standaloneSuite.runtimeClasspath
+        mainClass = entry
+        javaLauncher = javaToolchains.launcherFor(java.toolchain)
+        if (taskName == 'regionalHistoryTest') {
+            def result = layout.buildDirectory.file('reports/regional-history/result.json').get().asFile
+            args result.absolutePath
+            doFirst { result.parentFile.mkdirs() }
+        }
+    }
+    standalone.configure { dependsOn runner }
+}
+
+// Keep the integration fixture and its content out of the artifact even when running from an IDE.
+tasks.named('check') { dependsOn standalone, tasks.named(fixtures.classesTaskName), tasks.named(atlasFixture.classesTaskName) }
+tasks.register('verifyCoreJar') {
+    dependsOn tasks.named('jar')
+    def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    inputs.file(archive)
+    doLast {
+        new java.util.zip.ZipFile(archive.get().asFile).withCloseable { zip ->
+            def metadata = zip.getInputStream(zip.getEntry('META-INF/neoforge.mods.toml')).getText('UTF-8')
+            def blocks = metadata.split('\\[\\[dependencies\\.')
+            [jupiter:'required', saturn:'required', sect:'optional'].each { id, kind ->
+                if (!blocks.any { it.contains('modId="' + id + '"') && it.contains('type="' + kind + '"') })
+                    throw new GradleException("Missing ${kind} dependency: ${id}")
+            }
+            zip.entries().each { entry ->
+                if (entry.directory) return
+                def content = new String(zip.getInputStream(entry).bytes, 'ISO-8859-1')
+                if (entry.name.endsWith('.class') && content.contains('com/iafenvoy/mxt/sect/') &&
+                        !entry.name.startsWith('com/iafenvoy/causality/compat/sect/')) {
+                    throw new GradleException("Sect reference outside compat/sect: ${entry.name}")
+                }
+                if (entry.name.matches('.*(SpatialScheduleTest|EventStoreTests)(\\$.*)?[.]class') ||
+                        entry.name.startsWith('com/iafenvoy/atlasfixture/') || entry.name.contains('causality_atlas_fixture') ||
+                        entry.name.startsWith('data/example/') || entry.name.contains('causalitytest/') ||
+                        content.contains('cc/sighs/rewind/') || content =~ /causality_test|CausalityTests|example:festival|example:cup|example:tutorial|com\/iafenvoy\/(npc|npc_overhaul|rbccore|sect|rewind)\//) {
+                    throw new GradleException("Non-core reference in ${entry.name}")
+                }
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn 'verifyCoreJar' }

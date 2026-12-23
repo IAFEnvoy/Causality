@@ -1,0 +1,14 @@
+{
+  "name_language": "zh_cn",
+  "history": {
+    "definition": "example:cycle"
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:cycle"
+  ],
+  "simulation": "example:grid",
+  "calendar": "example:cycle"
+}

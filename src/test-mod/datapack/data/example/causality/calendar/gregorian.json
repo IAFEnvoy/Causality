@@ -1,0 +1,10 @@
+{
+  "system": {
+    "type": "causality:gregorian",
+    "ticks_per_day": 20
+  },
+  "epoch": {
+    "month": 1,
+    "day": 31
+  }
+}

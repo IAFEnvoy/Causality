@@ -1,0 +1,7 @@
+{
+  "provider": "sect:atlas",
+  "language": "zh_cn",
+  "sample_ticks": 100,
+  "world_ticks": 0,
+  "local_radius": 0
+}

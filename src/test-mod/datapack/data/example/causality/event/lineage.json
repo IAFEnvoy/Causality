@@ -1,0 +1,61 @@
+{
+  "scope": {
+    "kind": "object",
+    "type": "example:sect",
+    "select": {
+      "type": "causality:one"
+    }
+  },
+  "facts": {},
+  "rules": [
+    {
+      "id": "inherit",
+      "on": "example:inherit",
+      "then": [
+        {
+          "type": "causality:succeed_sect",
+          "value": "self"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{region}，{self}覆灭，{created}接掌故址。"
+        }
+      ]
+    },
+    {
+      "id": "destroy",
+      "on": "example:destroy",
+      "then": [
+        {
+          "type": "causality:retire",
+          "value": "self"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{region}，{self}道统断绝，山门遂废。"
+        }
+      ]
+    },
+    {
+      "id": "found",
+      "on": "example:found",
+      "then": [
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:sect",
+            1
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{self}门人离山，另立{created}。"
+        }
+      ],
+      "when": {
+        "type": "causality:capacity",
+        "value": "example:sect"
+      }
+    }
+  ]
+}

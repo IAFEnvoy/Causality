@@ -1,0 +1,76 @@
+{
+  "every": "10t",
+  "choices": [
+    "{era}：地方旧事。"
+  ],
+  "milestones": {
+    "example:rise": [
+      "{era}：诸家兴起。"
+    ]
+  },
+  "limit": 16,
+  "entities": [
+    {
+      "id": "old_school",
+      "kind": "entity",
+      "names": [
+        "古宗",
+        "{era}古宗"
+      ],
+      "lifespan": "20t",
+      "requires": [
+        "example:rise"
+      ],
+      "forbids": [
+        "example:ban"
+      ]
+    },
+    {
+      "id": "legacy",
+      "kind": "inheritance",
+      "names": [
+        "残卷传承",
+        "{era}残卷传承"
+      ],
+      "lifespan": "5t",
+      "requires": [
+        "example:rise"
+      ],
+      "forbids": [
+        "example:ban"
+      ],
+      "predecessor": "old_school"
+    },
+    {
+      "id": "old_ruins",
+      "kind": "ruin",
+      "names": [
+        "旧山门遗址",
+        "{era}旧山门遗址"
+      ],
+      "lifespan": "5t",
+      "requires": [
+        "example:rise"
+      ],
+      "forbids": [
+        "example:ban"
+      ],
+      "predecessor": "old_school"
+    },
+    {
+      "id": "wanderer",
+      "kind": "person",
+      "names": [
+        "无名行者",
+        "{era}无名行者"
+      ],
+      "lifespan": "10t",
+      "requires": [
+        "example:rise"
+      ],
+      "forbids": [
+        "example:ban"
+      ]
+    }
+  ]
+}

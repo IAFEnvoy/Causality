@@ -1,0 +1,21 @@
+{
+  "scope": {
+    "kind": "object",
+    "type": "example:outpost",
+    "select": {
+      "type": "causality:first"
+    }
+  },
+  "rules": [
+    {
+      "id": "retire",
+      "on": "example:retire",
+      "then": [
+        {
+          "type": "causality:retire",
+          "value": "self"
+        }
+      ]
+    }
+  ]
+}

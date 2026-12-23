@@ -1,0 +1,13 @@
+{
+  "history": {
+    "definition": "example:retreat"
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:retreat"
+  ],
+  "simulation": "example:accelerated",
+  "calendar": "example:retreat"
+}

@@ -1,0 +1,22 @@
+{
+  "history": {
+    "definition": "example:archive"
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:cup"
+  ],
+  "simulation": "example:grid",
+  "choices": [
+    "example:enter",
+    "example:leave",
+    "example:claim"
+  ],
+  "triggers": {
+    "example:practice": {
+      "type": "saturn:block_break"
+    }
+  }
+}

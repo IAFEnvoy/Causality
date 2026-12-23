@@ -1,0 +1,15 @@
+{
+  "system": {
+    "type": "causality:fixed",
+    "ticks_per_day": 24000,
+    "days_per_month": 30,
+    "months_per_year": 12
+  },
+  "epoch": {
+    "month": 1,
+    "day": 1
+  },
+  "reform": {
+    "names": "example:dynasties"
+  }
+}

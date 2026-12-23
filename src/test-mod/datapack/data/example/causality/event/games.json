@@ -1,0 +1,264 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "red": 0,
+    "blue": 0,
+    "wind": 0,
+    "round": 1,
+    "phase": "initial",
+    "delayed": false,
+    "result": ""
+  },
+  "rules": [
+    {
+      "id": "red",
+      "on": "example:red",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "red",
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "blue",
+      "on": "example:blue",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "blue",
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "id": "charter",
+      "on": "example:charter",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "ready"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "start",
+      "on": "causality:world_ready",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "open"
+          ]
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "deadline",
+            1200,
+            "example:finish"
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:fact",
+        "value": [
+          "phase",
+          "ready"
+        ]
+      }
+    },
+    {
+      "id": "delay",
+      "on": "example:delay",
+      "then": [
+        {
+          "type": "causality:schedule",
+          "value": [
+            "deadline",
+            2400,
+            "example:finish"
+          ]
+        },
+        {
+          "type": "causality:set",
+          "value": [
+            "delayed",
+            true
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:not",
+            "value": {
+              "type": "causality:fact",
+              "value": [
+                "delayed",
+                true
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "storm",
+      "on": "example:storm",
+      "then": [
+        {
+          "type": "causality:cancel",
+          "value": "deadline"
+        },
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "cancelled"
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:closed"
+        }
+      ],
+      "when": {
+        "type": "causality:fact",
+        "value": [
+          "phase",
+          "open"
+        ]
+      }
+    },
+    {
+      "id": "finish",
+      "on": "example:finish",
+      "then": [
+        {
+          "type": "causality:roll",
+          "value": [
+            "wind",
+            "red",
+            "round",
+            100
+          ]
+        },
+        {
+          "type": "causality:add_fact",
+          "value": [
+            "red",
+            "wind"
+          ]
+        },
+        {
+          "type": "causality:roll",
+          "value": [
+            "wind",
+            "blue",
+            "round",
+            100
+          ]
+        },
+        {
+          "type": "causality:add_fact",
+          "value": [
+            "blue",
+            "wind"
+          ]
+        },
+        {
+          "type": "causality:rank",
+          "value": [
+            "result",
+            [
+              "red",
+              "blue"
+            ]
+          ]
+        },
+        {
+          "type": "causality:set",
+          "value": [
+            "phase",
+            "finished"
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:closed"
+        }
+      ],
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "open"
+            ]
+          },
+          {
+            "type": "causality:ge",
+            "value": [
+              "round",
+              1
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "archive",
+      "on": "example:closed",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "round",
+            1
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:any",
+        "value": [
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "cancelled"
+            ]
+          },
+          {
+            "type": "causality:fact",
+            "value": [
+              "phase",
+              "finished"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

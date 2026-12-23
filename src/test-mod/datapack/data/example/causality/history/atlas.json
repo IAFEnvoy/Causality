@@ -1,0 +1,16 @@
+{
+  "title": "山河志",
+  "author": "舆图司",
+  "price": 1,
+  "chapters": [
+    {
+      "id": "example:survey",
+      "before": "1d",
+      "choices": [
+        {
+          "text": "舆图司奉命勘察诸陆。"
+        }
+      ]
+    }
+  ]
+}

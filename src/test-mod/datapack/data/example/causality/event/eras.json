@@ -1,0 +1,43 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "announced": false
+  },
+  "rules": [
+    {
+      "id": "announce",
+      "every": "1y",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:era",
+            "value": "renewal"
+          },
+          {
+            "type": "causality:fact",
+            "value": [
+              "announced",
+              false
+            ]
+          }
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "announced",
+            true
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "山门接到改元诏书，自今岁始称昭明。"
+        }
+      ]
+    }
+  ]
+}

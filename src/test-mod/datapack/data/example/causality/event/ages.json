@@ -1,0 +1,267 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "round": 0,
+    "draw": 0
+  },
+  "rules": [
+    {
+      "id": "found",
+      "on": "causality:history_start",
+      "level": "legendary",
+      "then": [
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:realm",
+            12
+          ]
+        },
+        {
+          "type": "causality:change_era",
+          "value": "founding"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "十二国分土而治。"
+        }
+      ]
+    },
+    {
+      "id": "turn",
+      "every": "250y",
+      "level": "none",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "round",
+            1
+          ]
+        },
+        {
+          "type": "causality:roll",
+          "value": [
+            "draw",
+            "age",
+            "round",
+            100
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:choose"
+        }
+      ]
+    },
+    {
+      "id": "route_war",
+      "on": "example:choose",
+      "then": [
+        {
+          "type": "causality:emit",
+          "value": "example:war"
+        }
+      ],
+      "level": "none",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:ge",
+            "value": [
+              "draw",
+              0
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "draw",
+              32
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "route_treaty",
+      "on": "example:choose",
+      "then": [
+        {
+          "type": "causality:emit",
+          "value": "example:treaty"
+        }
+      ],
+      "level": "none",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:ge",
+            "value": [
+              "draw",
+              32
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "draw",
+              53
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "route_split",
+      "on": "example:choose",
+      "then": [
+        {
+          "type": "causality:emit",
+          "value": "example:split"
+        }
+      ],
+      "level": "none",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:ge",
+            "value": [
+              "draw",
+              53
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "draw",
+              75
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "route_disaster",
+      "on": "example:choose",
+      "then": [
+        {
+          "type": "causality:emit",
+          "value": "example:disaster"
+        }
+      ],
+      "level": "none",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:ge",
+            "value": [
+              "draw",
+              75
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "draw",
+              88
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "route_rise",
+      "on": "example:choose",
+      "then": [
+        {
+          "type": "causality:emit",
+          "value": "example:rise"
+        }
+      ],
+      "level": "none",
+      "when": {
+        "type": "causality:all",
+        "value": [
+          {
+            "type": "causality:ge",
+            "value": [
+              "draw",
+              88
+            ]
+          },
+          {
+            "type": "causality:lt",
+            "value": [
+              "draw",
+              100
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "migrants",
+      "on": "example:rise",
+      "then": [
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:realm",
+            1
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{created}于荒原立国。"
+        }
+      ],
+      "when": {
+        "type": "causality:capacity",
+        "value": "example:realm"
+      }
+    },
+    {
+      "id": "depart",
+      "on": "example:depart",
+      "then": [
+        {
+          "type": "causality:schedule",
+          "value": [
+            "news",
+            "10y",
+            "example:arrive"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arrive",
+      "on": "example:arrive",
+      "then": [
+        {
+          "type": "causality:chronicle",
+          "value": "北原信使抵达，群国重开商道。"
+        }
+      ],
+      "level": "major"
+    },
+    {
+      "id": "calendar",
+      "on": "causality:era_changed",
+      "level": "legendary",
+      "then": [
+        {
+          "type": "causality:chronicle",
+          "value": "诸国颁历，自此改元{era}。"
+        }
+      ]
+    }
+  ]
+}

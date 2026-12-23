@@ -1,0 +1,27 @@
+{
+  "name_language": "zh_cn",
+  "history": {
+    "definition": "example:civilization",
+    "simulation": {
+      "duration": "100000y"
+    }
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:ages",
+    "example:politics",
+    "example:succession",
+    "example:development"
+  ],
+  "simulation": "example:grid",
+  "calendar": "example:civilization",
+  "objects": [
+    "example:realm"
+  ],
+  "name_pools": [
+    "example:realms",
+    "example:wars"
+  ]
+}

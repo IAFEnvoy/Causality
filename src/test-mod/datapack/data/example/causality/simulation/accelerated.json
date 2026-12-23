@@ -1,0 +1,10 @@
+{
+  "provider": "causality:dimension",
+  "region_chunks": 16,
+  "sample_ticks": 20,
+  "world_ticks": 0,
+  "time_scale": {
+    "rate": 3,
+    "divisor": 2
+  }
+}

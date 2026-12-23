@@ -1,0 +1,416 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "year": 0,
+    "risk": 0,
+    "grain": 8,
+    "money": 10,
+    "silt": 0,
+    "grain_available": 0,
+    "money_available": 0
+  },
+  "rules": [
+    {
+      "id": "wet",
+      "on": "example:wet",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "year",
+            1
+          ]
+        },
+        {
+          "type": "causality:roll",
+          "value": [
+            "risk",
+            "river",
+            "year",
+            100
+          ]
+        },
+        {
+          "type": "causality:add",
+          "value": [
+            "risk",
+            25
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:survey"
+        }
+      ]
+    },
+    {
+      "id": "dry",
+      "on": "example:dry",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "year",
+            1
+          ]
+        },
+        {
+          "type": "causality:roll",
+          "value": [
+            "risk",
+            "river",
+            "year",
+            100
+          ]
+        },
+        {
+          "type": "causality:add",
+          "value": [
+            "risk",
+            -25
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:survey"
+        }
+      ]
+    },
+    {
+      "id": "survey",
+      "on": "example:survey",
+      "then": [
+        {
+          "type": "causality:add_fact",
+          "value": [
+            "risk",
+            "silt"
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:production"
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "market",
+            20,
+            "example:market"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harvest",
+      "on": "example:production",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "grain",
+            6
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "田亩丰收，新粮入仓。"
+        }
+      ],
+      "when": {
+        "type": "causality:lt",
+        "value": [
+          "risk",
+          60
+        ]
+      }
+    },
+    {
+      "id": "open",
+      "on": "example:production",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "money",
+            4
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "商船入港，征收船税。"
+        }
+      ],
+      "when": {
+        "type": "causality:lt",
+        "value": [
+          "risk",
+          60
+        ]
+      }
+    },
+    {
+      "id": "flood",
+      "on": "example:production",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "grain",
+            -2
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "洪水淹田，仓粮受损。"
+        }
+      ],
+      "when": {
+        "type": "causality:ge",
+        "value": [
+          "risk",
+          60
+        ]
+      }
+    },
+    {
+      "id": "closed",
+      "on": "example:production",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "money",
+            0
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "港口封航，停征船税。"
+        }
+      ],
+      "when": {
+        "type": "causality:ge",
+        "value": [
+          "risk",
+          60
+        ]
+      }
+    },
+    {
+      "id": "market",
+      "on": "example:market",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "grain",
+            -3
+          ]
+        },
+        {
+          "type": "causality:set",
+          "value": [
+            "grain_available",
+            0
+          ]
+        },
+        {
+          "type": "causality:add_fact",
+          "value": [
+            "grain_available",
+            "grain"
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:supply"
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "budget",
+            50,
+            "example:budget"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "buy",
+      "on": "example:supply",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "money",
+            -4
+          ]
+        },
+        {
+          "type": "causality:add",
+          "value": [
+            "grain",
+            5
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "仓粮告急，拨银外购。"
+        }
+      ],
+      "when": {
+        "type": "causality:lt",
+        "value": [
+          "grain_available",
+          6
+        ]
+      }
+    },
+    {
+      "id": "abundant",
+      "on": "example:supply",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "money",
+            2
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "仓廪充实，集市复开。"
+        }
+      ],
+      "when": {
+        "type": "causality:ge",
+        "value": [
+          "grain_available",
+          6
+        ]
+      }
+    },
+    {
+      "id": "budget",
+      "on": "example:budget",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "money",
+            1
+          ]
+        },
+        {
+          "type": "causality:set",
+          "value": [
+            "money_available",
+            0
+          ]
+        },
+        {
+          "type": "causality:add_fact",
+          "value": [
+            "money_available",
+            "money"
+          ]
+        },
+        {
+          "type": "causality:emit",
+          "value": "example:works"
+        }
+      ]
+    },
+    {
+      "id": "dredge",
+      "on": "example:works",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "money",
+            -5
+          ]
+        },
+        {
+          "type": "causality:set",
+          "value": [
+            "silt",
+            0
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "拨款疏浚，河槽复深。"
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "winter",
+            20,
+            "example:winter"
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:ge",
+        "value": [
+          "money_available",
+          5
+        ]
+      }
+    },
+    {
+      "id": "defer",
+      "on": "example:works",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "silt",
+            8
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "库银不足，河工延至来年。"
+        },
+        {
+          "type": "causality:schedule",
+          "value": [
+            "winter",
+            20,
+            "example:winter"
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:lt",
+        "value": [
+          "money_available",
+          5
+        ]
+      }
+    },
+    {
+      "id": "winter",
+      "on": "example:winter",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "silt",
+            3
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "冬汛过后，河口又积新沙。"
+        }
+      ]
+    }
+  ]
+}

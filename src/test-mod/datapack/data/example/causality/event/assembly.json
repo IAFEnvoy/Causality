@@ -1,0 +1,239 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "rewards": 0,
+    "count": 0
+  },
+  "rules": [
+    {
+      "id": "setup",
+      "on": "example:setup",
+      "then": [
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:outpost",
+            1
+          ]
+        },
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:sect",
+            1
+          ]
+        },
+        {
+          "type": "causality:link",
+          "kind": "example:owns",
+          "from": "1",
+          "to": "2",
+          "strength": 75
+        },
+        {
+          "type": "causality:link",
+          "kind": "example:pact",
+          "from": "1",
+          "to": "2",
+          "mutual": true,
+          "duration": "3t"
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "on": "example:open",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "open",
+          "host": "1",
+          "delay": "4t",
+          "on_due": "example:finish",
+          "stage": "signup"
+        }
+      ]
+    },
+    {
+      "id": "delay",
+      "on": "example:delay",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "postpone",
+          "delay": "6t"
+        }
+      ],
+      "when": {
+        "type": "causality:stage",
+        "series": "example:assembly",
+        "stage": "signup"
+      }
+    },
+    {
+      "id": "begin",
+      "on": "example:begin",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "advance",
+          "stage": "running"
+        }
+      ],
+      "when": {
+        "type": "causality:stage",
+        "series": "example:assembly",
+        "stage": "signup"
+      }
+    },
+    {
+      "id": "finish",
+      "on": "example:finish",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "finish"
+        }
+      ],
+      "when": {
+        "type": "causality:stage",
+        "series": "example:assembly",
+        "stage": "active"
+      }
+    },
+    {
+      "id": "cancel",
+      "on": "example:cancel",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "cancel"
+        }
+      ],
+      "when": {
+        "type": "causality:stage",
+        "series": "example:assembly",
+        "stage": "active"
+      }
+    },
+    {
+      "id": "claim",
+      "on": "example:claim",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "claim"
+        },
+        {
+          "type": "causality:add",
+          "value": [
+            "rewards",
+            1
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:stage",
+        "series": "example:assembly",
+        "stage": "unclaimed"
+      }
+    },
+    {
+      "id": "fail",
+      "on": "example:fail",
+      "then": [
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "cancel"
+        },
+        {
+          "type": "causality:link",
+          "kind": "example:owns",
+          "from": "1",
+          "to": "2",
+          "remove": true
+        },
+        {
+          "type": "causality:add",
+          "value": [
+            "count",
+            1
+          ]
+        },
+        {
+          "type": "causality:instance",
+          "series": "example:assembly",
+          "action": "finish"
+        }
+      ]
+    },
+    {
+      "id": "check",
+      "on": "example:check",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "count",
+            1
+          ]
+        }
+      ],
+      "when": {
+        "type": "causality:linked",
+        "kind": "example:owns",
+        "from": "1",
+        "to": "2",
+        "minimum": 75
+      }
+    },
+    {
+      "id": "world",
+      "on": "causality:world_tick",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "count",
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "local",
+      "on": "causality:local_active",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "count",
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "region",
+      "on": "causality:region_active",
+      "then": [
+        {
+          "type": "causality:add",
+          "value": [
+            "count",
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "history": {
+    "definition": "example:delta"
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:delta"
+  ],
+  "simulation": "example:grid"
+}

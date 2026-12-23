@@ -1,0 +1,21 @@
+{
+  "name_language": "zh_cn",
+  "history": {
+    "definition": "example:atlas"
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:atlas_continent",
+    "example:atlas_domain",
+    "example:atlas_local"
+  ],
+  "simulation": "example:atlas",
+  "objects": [
+    "example:outpost"
+  ],
+  "name_pools": [
+    "example:realms"
+  ]
+}

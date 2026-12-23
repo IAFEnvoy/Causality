@@ -1,0 +1,40 @@
+{
+  "title": "万古纪略",
+  "author": "司天监",
+  "price": 2,
+  "chapters": [
+    {
+      "id": "example:founding",
+      "before": "8500y",
+      "choices": [
+        {
+          "text": "诸部奉盟主，始立正朔。",
+          "signal": "example:unify"
+        }
+      ]
+    },
+    {
+      "id": "example:war",
+      "before": "5000y",
+      "choices": [
+        {
+          "text": "北境战乱，旧朝中兴。"
+        },
+        {
+          "text": "北境战乱，新朝定鼎。",
+          "signal": "example:unify"
+        }
+      ]
+    },
+    {
+      "id": "example:peace",
+      "before": "1200y",
+      "choices": [
+        {
+          "text": "乱世终结，九州复归一统。",
+          "signal": "example:unify"
+        }
+      ]
+    }
+  ]
+}

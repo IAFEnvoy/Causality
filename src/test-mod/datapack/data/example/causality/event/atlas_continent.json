@@ -1,0 +1,34 @@
+{
+  "scope": {
+    "kind": "continent"
+  },
+  "facts": {
+    "seen": false
+  },
+  "rules": [
+    {
+      "id": "discover",
+      "on": "causality:continent_active",
+      "when": {
+        "type": "causality:fact",
+        "value": [
+          "seen",
+          false
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "seen",
+            true
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "舆图司首次勘察{continent}。"
+        }
+      ]
+    }
+  ]
+}

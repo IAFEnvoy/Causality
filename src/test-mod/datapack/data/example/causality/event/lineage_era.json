@@ -1,0 +1,23 @@
+{
+  "scope": {
+    "kind": "world"
+  },
+  "facts": {
+    "epoch": false
+  },
+  "rules": [
+    {
+      "id": "foundation",
+      "on": "causality:history_start",
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "epoch",
+            true
+          ]
+        }
+      ]
+    }
+  ]
+}

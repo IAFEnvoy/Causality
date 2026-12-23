@@ -1,0 +1,27 @@
+{
+  "name_language": "zh_cn",
+  "history": {
+    "definition": "example:lineage",
+    "simulation": {
+      "duration": "500y"
+    }
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:atlas_continent",
+    "example:atlas_domain",
+    "example:atlas_local",
+    "example:lineage",
+    "example:lineage_era"
+  ],
+  "simulation": "example:lineage",
+  "objects": [
+    "example:outpost",
+    "example:sect"
+  ],
+  "name_pools": [
+    "example:realms"
+  ]
+}

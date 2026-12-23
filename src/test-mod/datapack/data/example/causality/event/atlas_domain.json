@@ -1,0 +1,41 @@
+{
+  "scope": {
+    "kind": "domain"
+  },
+  "facts": {
+    "seen": false
+  },
+  "rules": [
+    {
+      "id": "discover",
+      "on": "causality:domain_active",
+      "when": {
+        "type": "causality:fact",
+        "value": [
+          "seen",
+          false
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:set",
+          "value": [
+            "seen",
+            true
+          ]
+        },
+        {
+          "type": "causality:spawn",
+          "value": [
+            "example:outpost",
+            1
+          ]
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{continent} · {domain}设立驿站。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "slots": {
+    "first": [
+      "example:realms/first/azure",
+      "example:realms/first/deep",
+      "example:realms/first/red",
+      "example:realms/first/white",
+      "example:realms/first/mystic",
+      "example:realms/first/violet",
+      "example:realms/first/gold",
+      "example:realms/first/jade",
+      "example:realms/first/cloud",
+      "example:realms/first/south",
+      "example:realms/first/north",
+      "example:realms/first/east",
+      "example:realms/first/dusk",
+      "example:realms/first/sky",
+      "example:realms/first/long",
+      "example:realms/first/emerald",
+      "example:realms/first/spirit",
+      "example:realms/first/snow",
+      "example:realms/first/serene",
+      "example:realms/first/radiant"
+    ],
+    "last": [
+      "example:realms/last/mist_sect",
+      "example:realms/last/moon_palace",
+      "example:realms/last/martial_league",
+      "example:realms/last/heaven_gate",
+      "example:realms/last/mountain_kingdom",
+      "example:realms/last/abyss_pavilion",
+      "example:realms/last/sword_school",
+      "example:realms/last/sun_court",
+      "example:realms/last/stream_valley",
+      "example:realms/last/sea_city",
+      "example:realms/last/wind_hall",
+      "example:realms/last/spring_manor"
+    ]
+  },
+  "patterns": [
+    {
+      "id": "example:realms",
+      "pattern": "{first} {last}"
+    }
+  ]
+}

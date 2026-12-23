@@ -1,0 +1,29 @@
+{
+  "system": {
+    "type": "causality:fixed",
+    "ticks_per_day": 20,
+    "days_per_month": 30,
+    "months_per_year": 12
+  },
+  "epoch": {
+    "month": 1,
+    "day": 1
+  },
+  "eras": [
+    {
+      "id": "dawn",
+      "name": "太初",
+      "start_year": -100
+    },
+    {
+      "id": "peace",
+      "name": "承平",
+      "start_year": -50
+    },
+    {
+      "id": "renewal",
+      "name": "昭明",
+      "start_year": 2
+    }
+  ]
+}

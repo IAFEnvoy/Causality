@@ -1,0 +1,13 @@
+{
+  "history": {
+    "definition": "example:archive"
+  },
+  "presentation": {
+    "loading": "causality:history"
+  },
+  "entries": [
+    "example:first_visit",
+    "example:games"
+  ],
+  "simulation": "example:grid"
+}

@@ -1,0 +1,14 @@
+{
+  "causality.profile.example.tutorial": "首次访问",
+  "causality.profile.example.festival": "河港竞渡",
+  "causality.profile.example.cup": "河港杯",
+  "causality.profile.example.paid": "河港杯（收费）",
+  "causality.profile.example.hundred": "河港十年（百事件）",
+  "causality.profile.example.gregorian": "公历（月末与闰年测试）",
+  "causality.profile.example.retreat": "闭关推演（历法测试）",
+  "causality.profile.example.eras": "山门三纪（改元测试）",
+  "causality.profile.example.cycle": "万古兴替（动态改元）",
+  "causality.profile.example.civilization": "十万年文明演化",
+  "causality.profile.example.atlas": "山河舆图（Sect 联动）",
+  "causality.profile.example.lineage": "宗门兴亡（Sect 联动）"
+}

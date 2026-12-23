@@ -1,0 +1,31 @@
+{
+  "title": "万国兴亡录",
+  "author": "观星台",
+  "price": 1,
+  "chapters": [
+    {
+      "id": "example:meteor",
+      "before": "30000y",
+      "choices": [
+        {
+          "text": "赤星坠地，山河易色。",
+          "signal": "example:disaster"
+        },
+        {
+          "text": "群星陨于海上，沿岸诸国缔约。",
+          "signal": "example:treaty"
+        }
+      ]
+    },
+    {
+      "id": "example:tidings",
+      "before": "5y",
+      "choices": [
+        {
+          "text": "信使自北原出发，十年后方能抵达。",
+          "signal": "example:depart"
+        }
+      ]
+    }
+  ]
+}

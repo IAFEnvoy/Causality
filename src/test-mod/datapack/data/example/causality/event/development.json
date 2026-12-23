@@ -1,0 +1,78 @@
+{
+  "scope": {
+    "kind": "object",
+    "type": "example:realm",
+    "select": {
+      "type": "causality:all"
+    }
+  },
+  "facts": {},
+  "rules": [
+    {
+      "id": "invest",
+      "level": "summary",
+      "when": {
+        "type": "causality:stat",
+        "value": [
+          "wealth",
+          "ge",
+          4500
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "wealth",
+            -2500
+          ]
+        },
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "power",
+            5
+          ]
+        }
+      ],
+      "on": "example:surplus"
+    },
+    {
+      "id": "collapse",
+      "every": "500y",
+      "level": "major",
+      "when": {
+        "type": "causality:stat",
+        "value": [
+          "power",
+          "le",
+          0
+        ]
+      },
+      "then": [
+        {
+          "type": "causality:retire",
+          "value": "self"
+        },
+        {
+          "type": "causality:chronicle",
+          "value": "{self}国力耗尽，旧地归于荒野。"
+        }
+      ]
+    },
+    {
+      "id": "grant",
+      "on": "example:grant",
+      "then": [
+        {
+          "type": "causality:stat_add",
+          "value": [
+            "wealth",
+            3998
+          ]
+        }
+      ],
+      "level": "summary"
+    }
+  ]
+}

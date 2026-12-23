@@ -1,0 +1,16 @@
+{
+  "title": "山中岁月",
+  "author": "守山人",
+  "price": 1,
+  "chapters": [
+    {
+      "id": "example:founding",
+      "before": "100y",
+      "choices": [
+        {
+          "text": "山门初立，弟子开辟药圃。"
+        }
+      ]
+    }
+  ]
+}
