@@ -1,26 +1,31 @@
 package com.iafenvoy.causalitytest.probe;
 
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.SectSite;
-import com.iafenvoy.causality.runtime.Frames;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
+import com.iafenvoy.causality.data.world.RegionalHistory;
+import com.iafenvoy.causality.data.world.SectSite;
+import com.iafenvoy.causality.runtime.engine.Frames;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
 import com.iafenvoy.mxt.sect.api.*;
-
+import com.iafenvoy.mxt.sect.atlas.ContinentId;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.StreamSupport;
 
 final class AtlasTest {
     static void lineage(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var plan = Program.load(server.registryAccess(), Identifier.parse("example:lineage"));
-        var ledger = new Ledger();
+        MinecraftServer server = test.getLevel().getServer();
+        Program plan = Program.load(server.registryAccess(), Identifier.parse("example:lineage"));
+        Ledger ledger = new Ledger();
         ledger.bootstrapWorld(plan);
-        var rows = ledger.sects(plan);
+        List<SectSite.Occupancy> rows = ledger.sects(plan);
         Causality.LOGGER.info("Sect lineage: {} records", rows.size());
-        var sites =
+        List<SectSite> sites =
                 rows.stream()
                         .map(SectSite.Occupancy::site)
                         .filter(Objects::nonNull)
@@ -40,10 +45,10 @@ final class AtlasTest {
                         == 1,
                 "incorrect ruin count");
         SiteChecks.verify(test, ledger, plan);
-        var replay = new Ledger();
+        Ledger replay = new Ledger();
         replay.bootstrap(plan, server.overworld().getSeed(), sites.reversed());
         test.assertTrue(replay.sects(plan).equals(rows), "survey order changed history");
-        var restored = new Ledger(ledger.snapshot());
+        Ledger restored = new Ledger(ledger.snapshot());
         long before = restored.serial();
         restored.survey(
                 plan,
@@ -63,7 +68,7 @@ final class AtlasTest {
         restored.fire(plan, Ledger.Origin.WORLD, "example:found", null);
         test.assertTrue(restored.sects(plan).size() == rows.size() + 1, "post-start foundation");
         restored.discover(plan, "continent:remote_test");
-        var supplement = restored.regionalHistory("continent:remote_test").orElseThrow();
+        RegionalHistory supplement = restored.regionalHistory("continent:remote_test").orElseThrow();
         test.assertTrue(!supplement.entities().isEmpty(), "missing local ruins");
         // Both branches represent a world that has been entered; skip() also calls begin().
         restored.skip(1);
@@ -79,17 +84,17 @@ final class AtlasTest {
     }
 
     static void run(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var level =
-                java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
+        MinecraftServer server = test.getLevel().getServer();
+        ServerLevel level =
+                StreamSupport.stream(server.getAllLevels().spliterator(), false)
                         .filter(SectApi::supports)
                         .findFirst()
                         .orElseThrow(() -> new IllegalStateException("No Sect generator"));
-        var plan = Program.load(server.registryAccess(), Identifier.parse("example:atlas"));
-        var id = SectApi.plateAt(level, 0, 0).orElseThrow();
-        var info = SectApi.continent(level, id).orElseThrow();
-        var domains = SectApi.domains(level, id);
-        var frames = new Frames();
+        Program plan = Program.load(server.registryAccess(), Identifier.parse("example:atlas"));
+        ContinentId id = SectApi.plateAt(level, 0, 0).orElseThrow();
+        ContinentInfo info = SectApi.continent(level, id).orElseThrow();
+        CompletableFuture<List<DomainInfo>> domains = SectApi.domains(level, id);
+        Frames frames = new Frames();
         test.runAfterDelay(
                 1,
                 new Runnable() {
@@ -98,15 +103,16 @@ final class AtlasTest {
                     Ledger.Origin point;
                     boolean again;
 
+                    @Override
                     public void run() {
                         if (!domains.isDone()) {
                             test.runAfterDelay(1, this::run);
                             return;
                         }
-                        if (ledger == null) {
-                            domain = domains.getNow(List.of()).getFirst();
-                            int x = (int) domain.centerX(), z = (int) domain.centerZ();
-                            point =
+                        if (this.ledger == null) {
+                            this.domain = domains.getNow(List.of()).getFirst();
+                            int x = (int) this.domain.centerX(), z = (int) this.domain.centerZ();
+                            this.point =
                                     new Ledger.Origin(
                                             null,
                                             "",
@@ -116,33 +122,33 @@ final class AtlasTest {
                                             null,
                                             x,
                                             z);
-                            var original = new Ledger();
+                            Ledger original = new Ledger();
                             original.bootstrap(plan, 42);
-                            frames.submit(original, plan, List.of(point, point));
+                            frames.submit(original, plan, List.of(this.point, this.point));
                             frames.commit(original, plan);
-                            ledger = new Ledger(original.snapshot());
+                            this.ledger = new Ledger(original.snapshot());
                         }
-                        if (!frames.commit(ledger, plan)) {
+                        if (!frames.commit(this.ledger, plan)) {
                             test.runAfterDelay(1, this::run);
                             return;
                         }
                         test.assertTrue(
-                                ledger.pending() == 3,
-                                "expected continent, domain and local, got " + ledger.pending());
-                        ledger = new Ledger(ledger.snapshot());
-                        for (int i = 0; i < 8 && ledger.pending() > 0; i++) ledger.tick(plan);
+                                this.ledger.pending() == 3,
+                                "expected continent, domain and local, got " + this.ledger.pending());
+                        this.ledger = new Ledger(this.ledger.snapshot());
+                        for (int i = 0; i < 8 && this.ledger.pending() > 0; i++) this.ledger.tick(plan);
                         test.assertTrue(
-                                ledger.serial() == 4 && ledger.objects(plan, false).size() == 1,
+                                this.ledger.serial() == 4 && this.ledger.objects(plan, false).size() == 1,
                                 "duplicate survey");
                         test.assertTrue(
-                                ledger.objects(plan, false)
+                                this.ledger.objects(plan, false)
                                         .getFirst()
                                         .region()
-                                        .equals(domain.name().localized("zh_cn")),
+                                        .equals(this.domain.name().localized("zh_cn")),
                                 "domain name drift");
-                        if (!again) {
-                            again = true;
-                            frames.submit(ledger, plan, List.of(point));
+                        if (!this.again) {
+                            this.again = true;
+                            frames.submit(this.ledger, plan, List.of(this.point));
                             test.runAfterDelay(1, this::run);
                             return;
                         }
@@ -150,9 +156,9 @@ final class AtlasTest {
                                 "Atlas test {} {} {} @ {},{}",
                                 level.dimension().identifier(),
                                 info.name().localized("zh_cn"),
-                                domain.name().localized("zh_cn"),
-                                point.blockX(),
-                                point.blockZ());
+                                this.domain.name().localized("zh_cn"),
+                                this.point.blockX(),
+                                this.point.blockZ());
                         frames.close();
                         test.succeed();
                     }

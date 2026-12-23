@@ -20,7 +20,7 @@ public final class NewWorldProfile {
     }
 
     public static synchronized String take(WorldData data) {
-        var selected = PENDING.remove(data);
+        Identifier selected = PENDING.remove(data);
         return selected == null ? CausalitySettings.SERVER.content.profile.getValue() : selected.toString();
     }
 }

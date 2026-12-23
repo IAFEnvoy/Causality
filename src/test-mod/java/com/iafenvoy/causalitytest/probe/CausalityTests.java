@@ -1,16 +1,19 @@
 package com.iafenvoy.causalitytest.probe;
 
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.CausalityTime;
-import com.iafenvoy.causality.data.Simulation;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.ServerRuntime;
-
+import com.iafenvoy.causality.api.CausalityTime;
+import com.iafenvoy.causality.data.simulation.Simulation;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.ServerRuntime;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHooks;
@@ -22,27 +25,27 @@ import java.util.function.Consumer;
 public final class CausalityTests {
     public static void register(IEventBus bus) {
         if (!GameTestHooks.isGametestEnabled()) return;
-        var id = Causality.id("first_visit");
+        Identifier id = Causality.id("first_visit");
         DeferredRegister<Consumer<GameTestHelper>> tests =
                 DeferredRegister.create(Registries.TEST_FUNCTION, Causality.MOD_ID);
         Map<String, Consumer<GameTestHelper>> cases = new TreeMap<>();
         cases.put(
                 "current_server",
                 test -> {
-                    var server = test.getLevel().getServer();
+                    MinecraftServer server = test.getLevel().getServer();
                     if (ServerRuntime.server() != server
                             || Ledger.get().time() != CausalityTime.now())
                         throw new AssertionError("Wrong server or clock");
-                    var dispatcher = server.getCommands().getDispatcher();
+                    CommandDispatcher<CommandSourceStack> dispatcher = server.getCommands().getDispatcher();
                     try {
                         dispatcher.execute("causality time", server.createCommandSourceStack());
-                    } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+                    } catch (CommandSyntaxException ex) {
                         throw new AssertionError(ex);
                     }
                     test.succeed();
                 });
         try {
-            var probe = Class.forName("com.iafenvoy.causalitytest.probe.RollbackProbe").asSubclass(Consumer.class);
+            Class<? extends Consumer> probe = Class.forName("com.iafenvoy.causalitytest.probe.RollbackProbe").asSubclass(Consumer.class);
             cases.put("rollback_probe", probe.getConstructor().newInstance());
         } catch (ClassNotFoundException ignored) {
             // Optional isolated integration source set.
@@ -85,16 +88,16 @@ public final class CausalityTests {
         tests.register(bus);
         bus.addListener(
                 (RegisterGameTestsEvent e) -> {
-                    var env =
+                    Holder<TestEnvironmentDefinition<?>> env =
                             e.registerEnvironment(
                                     id, new TestEnvironmentDefinition.AllOf(List.of()));
                     for (String name : cases.keySet()) {
-                        var key = Causality.id(name);
+                        Identifier key = Causality.id(name);
                         e.registerTest(
                                 key,
                                 new FunctionGameTestInstance(
                                         ResourceKey.create(Registries.TEST_FUNCTION, key),
-                                        new TestData<Holder<TestEnvironmentDefinition<?>>>(
+                                        new TestData<>(
                                                 env,
                                                 Identifier.parse("saturn:gametest/empty"),
                                                 name.equals("atlas") ? 50000 : 100,

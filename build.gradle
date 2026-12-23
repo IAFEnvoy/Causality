@@ -187,8 +187,8 @@ def standalone = tasks.register('standaloneTest') {
     description = 'Run the standalone regression suite without launching Minecraft.'
 }
 [
-    spatialScheduleTest: 'com.iafenvoy.causality.runtime.SpatialScheduleTest',
-    eventStoreTest: 'com.iafenvoy.causality.runtime.EventStoreTests',
+    spatialScheduleTest: 'com.iafenvoy.causality.runtime.simulation.SpatialScheduleTest',
+    eventStoreTest: 'com.iafenvoy.causality.runtime.engine.EventStoreTests',
     regionalHistoryTest: 'com.iafenvoy.causalitytest.RegionalHistoryStandaloneTest'
 ].each { taskName, entry ->
     def runner = tasks.register(taskName, JavaExec) {

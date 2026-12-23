@@ -1,30 +1,41 @@
 package com.iafenvoy.causalitytest.probe;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.iafenvoy.causality.BookIndex;
 import com.iafenvoy.causality.Causality;
+import com.iafenvoy.causality.data.history.Almanac;
+import com.iafenvoy.causality.data.history.BookIndex;
+import com.iafenvoy.causality.registry.CausalityDataComponents;
 import com.iafenvoy.causality.registry.CausalityResourceKeys;
-import com.iafenvoy.causality.runtime.Books;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
-
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
+import com.iafenvoy.causality.runtime.history.Books;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.util.*;
 
 final class EventTests {
     static void run(GameTestHelper test) {
         test.assertTrue(Causality.validate("阿·明", 16).equals("阿·明"), "middle dot");
-        var lookup = test.getLevel().getServer().registryAccess();
+        RegistryAccess.Frozen lookup = test.getLevel().getServer().registryAccess();
         lookup.lookupOrThrow(CausalityResourceKeys.HISTORY);
         lookup.lookupOrThrow(CausalityResourceKeys.SIMULATION);
         lookup.lookupOrThrow(CausalityResourceKeys.EVENT);
-        var profile = TestProgram.profile(lookup);
+        JsonObject profile = TestProgram.profile(lookup);
         if (Boolean.getBoolean("causality.testTutorial")) {
-            var tutorial = Program.load(lookup, Identifier.parse("example:tutorial"));
+            Program tutorial = Program.load(lookup, Identifier.parse("example:tutorial"));
             Causality.LOGGER.info("Verified tutorial registry references: {}", tutorial.version());
-            var first = tutorial.evaluate(Map.of(), "causality:player_ready");
+            Program.Result first = tutorial.evaluate(Map.of(), "causality:player_ready");
             test.assertTrue(
                     first.trace().equals(List.of("example:first_visit#mark_first_visit")),
                     "tutorial triggered");
@@ -33,29 +44,29 @@ final class EventTests {
                     "no repeats");
         }
         profile.getAsJsonArray("entries").add("example:visit");
-        var event =
+        JsonObject event =
                 JsonParser.parseString(
                                 """
-                                {"scope":{"kind":"player"},"facts":{"seen":false},"rules":[{"id":"first","on":"causality:player_ready","when":{"type":"causality:fact","value":["seen",false]},"then":[{"type":"causality:set","value":["seen",true]},{"type":"causality:emit","value":"example:after"}]},{"id":"listen","on":"example:after","when":{"type":"causality:fact","value":["seen",true]},"then":[{"type":"causality:set","value":["seen",true]}]}]}
+                                {"scope":{"kind":"player"},"facts":{"seen":false},"rules":[{"id":"first","on":"causality:player_ready","when":{"type":"causality:fact","fact":"seen","value":false},"then":[{"type":"causality:set","fact":"seen","value":true},{"type":"causality:emit","signal":"example:after"}]},{"id":"listen","on":"example:after","when":{"type":"causality:fact","fact":"seen","value":true},"then":[{"type":"causality:set","fact":"seen","value":true}]}]}
                                 """)
                         .getAsJsonObject();
-        var plan = TestProgram.compile(profile, event);
-        var explicit = profile.deepCopy();
-        explicit.add("choices", new com.google.gson.JsonArray());
+        Program plan = TestProgram.compile(profile, event);
+        JsonObject explicit = profile.deepCopy();
+        explicit.add("choices", new JsonArray());
         test.assertTrue(plan.version().equals(TestProgram.compile(explicit, event).version()), "default changed fingerprint");
         UUID a = UUID.randomUUID(), b = UUID.randomUUID();
         Ledger ledger = new Ledger();
-        ledger.bind("example:test", plan.version());
+        ledger.bind("example:test", plan);
         ledger.rename(a, Causality.validate("  沈照雪  ", 16));
         ledger.ready(plan, a, "A");
         ledger.rename(a, "归舟");
-        var restored = new Ledger(ledger.snapshot());
+        Ledger restored = new Ledger(ledger.snapshot());
         restored.ready(plan, a, "A");
         test.assertTrue(restored.count(a) == 2 && restored.count(b) == 0, "chain and isolation");
         test.assertTrue(restored.credit(plan, a, "A").equals("归舟"), "name persisted");
         test.assertTrue(
                 restored.snapshot()
-                        .getCompoundOrEmpty("event_1")
+                        .getCompoundOrEmpty("journal").getListOrEmpty("tail").getCompoundOrEmpty(0)
                         .getStringOr("credit", "")
                         .equals("沈照雪"),
                 "immutable credit");
@@ -63,9 +74,9 @@ final class EventTests {
                 .get(1)
                 .getAsJsonObject()
                 .getAsJsonArray("then")
-                .add(JsonParser.parseString("{\"type\":\"causality:emit\",\"value\":\"example:after\"}"));
+                .add(JsonParser.parseString("{\"type\":\"causality:emit\",\"signal\":\"example:after\"}"));
         try {
-            restored.bind("example:test", TestProgram.compile(profile, event).version());
+            restored.validateVersion(TestProgram.compile(profile, event).version());
             test.fail("Accepted changed rules");
         } catch (IllegalStateException expected) {
             test.assertTrue(restored.profile("").equals("example:test"), "profile remains bound");
@@ -80,18 +91,18 @@ final class EventTests {
     }
 
     static void festival(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var plan = Program.load(server.registryAccess(), Identifier.parse("example:festival"));
-        var history = plan.history();
+        MinecraftServer server = test.getLevel().getServer();
+        Program plan = Program.load(server.registryAccess(), Identifier.parse("example:festival"));
+        Almanac history = plan.history();
         test.assertTrue(
                 history.generate(91, 1, 1).equals(history.generate(91, 4, 8)),
                 "parallel history drift");
-        var ledger = new Ledger();
+        Ledger ledger = new Ledger();
         ledger.bootstrap(plan, 91);
-        var anchor = ledger.snapshot();
+        CompoundTag anchor = ledger.snapshot();
         ledger.bootstrap(plan, 92);
         test.assertTrue(ledger.snapshot().equals(anchor) && ledger.pending() == 1, "T0 repeated");
-        var book = Books.print(history, ledger).get(BookIndex.TYPE.get());
+        BookIndex book = Books.print(history, ledger).get(CausalityDataComponents.BOOK_INDEX.get());
         test.assertTrue(
                 book != null
                         && ledger.read(book, history).size() == 2
@@ -99,11 +110,11 @@ final class EventTests {
                                 .getFirst()
                                 .equals(history.generate(91, 2, 2).getFirst().choice().text()),
                 "wrong edition");
-        var cancelled = new Ledger(anchor);
+        Ledger cancelled = new Ledger(anchor);
         cancelled.fire(plan, Ledger.Origin.WORLD, "example:storm", null);
-        var late = new Ledger(anchor);
+        Ledger late = new Ledger(anchor);
         late.fire(plan, Ledger.Origin.WORLD, "example:delay", null);
-        var replay = new Ledger(anchor);
+        Ledger replay = new Ledger(anchor);
         for (int i = 0; i < 1200; i++) {
             ledger.tick(plan);
             replay.tick(plan);
@@ -129,15 +140,15 @@ final class EventTests {
     }
 
     static void cup(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var p = Program.load(server.registryAccess(), Identifier.parse("example:cup"));
+        MinecraftServer server = test.getLevel().getServer();
+        Program p = Program.load(server.registryAccess(), Identifier.parse("example:cup"));
         test.assertTrue(
                 !p.choices().contains("example:race") && p.triggers().size() == 1,
                 "exposed private input");
-        var ledger = new Ledger();
+        Ledger ledger = new Ledger();
         ledger.bootstrap(p, 45);
-        var oldBook = Books.print(p.history(), ledger).get(BookIndex.TYPE.get());
-        var players = new ArrayList<Ledger.Origin>();
+        BookIndex oldBook = Books.print(p.history(), ledger).get(CausalityDataComponents.BOOK_INDEX.get());
+        ArrayList<Ledger.Origin> players = new ArrayList<>();
         for (int i = 1; i <= 4; i++)
             players.add(new Ledger.Origin(new UUID(0, i), "P" + i, "minecraft:overworld", 0, 0));
         for (int i = 0; i < 3; i++) ledger.fire(p, players.get(i), "example:enter", null);
@@ -148,7 +159,7 @@ final class EventTests {
         test.assertTrue(
                 ledger.pending() == 1 && ledger.trace(ledger.serial()).contains("extended"),
                 "extension missing");
-        var cancelled = new Ledger(ledger.snapshot());
+        Ledger cancelled = new Ledger(ledger.snapshot());
         ledger.fire(p, players.getLast(), "example:enter", null);
         for (int i = 0; i < 1600; i++) {
             ledger.tick(p);
@@ -158,55 +169,55 @@ final class EventTests {
         test.assertTrue(
                 cancelled.trace(cancelled.serial()).contains("cancelled"),
                 "short roster should cancel");
-        var state = ledger.snapshot().getCompoundOrEmpty("state");
+        CompoundTag state = ledger.snapshot().getCompoundOrEmpty("facts");
         test.assertTrue(
-                state.getIntOr("world|example:cup#round", 0) == 3
-                        && state.getStringOr("world|example:cup#phase", "").equals("finished"),
+                state.getCompoundOrEmpty("numbers").getIntOr("world|example:cup#round", 0) == 3
+                        && state.getCompoundOrEmpty("texts").getStringOr("world|example:cup#phase", "").equals("finished"),
                 "three rounds");
-        var edition = Books.print(p.history(), ledger).get(BookIndex.TYPE.get());
+        BookIndex edition = Books.print(p.history(), ledger).get(CausalityDataComponents.BOOK_INDEX.get());
         test.assertTrue(
                 ledger.read(oldBook, p.history()).size() == 2
                         && ledger.read(edition, p.history()).size() == 8,
                 "edition drift");
-        var mock =
-                new net.neoforged.neoforge.common.util.FakePlayer(
+        FakePlayer mock =
+                new FakePlayer(
                         test.getLevel(),
-                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "test-inventory"));
-        var origin = new Ledger.Origin(mock.getUUID(), "Mock", "minecraft:overworld", 0, 0);
-        var snapshot = ledger.snapshot();
-        snapshot.getCompoundOrEmpty("state")
+                        new GameProfile(UUID.randomUUID(), "test-inventory"));
+        Ledger.Origin origin = new Ledger.Origin(mock.getUUID(), "Mock", "minecraft:overworld", 0, 0);
+        CompoundTag snapshot = ledger.snapshot();
+        snapshot.getCompoundOrEmpty("facts").getCompoundOrEmpty("texts")
                 .putString("world|example:cup#players", "!" + mock.getUUID() + ":99:0");
-        var winner = new Ledger(snapshot);
+        Ledger winner = new Ledger(snapshot);
         winner.fire(p, origin, "example:claim", mock);
-        var restored = new Ledger(winner.snapshot());
+        Ledger restored = new Ledger(winner.snapshot());
         restored.fire(p, origin, "example:claim", mock);
         test.assertTrue(
                 winner.serial() == restored.serial()
-                        && mock.getInventory().countItem(net.minecraft.world.item.Items.GOLD_INGOT)
+                        && mock.getInventory().countItem(Items.GOLD_INGOT)
                                 == 1,
                 "duplicate or missing award");
         test.succeed();
     }
 
     static void escrow(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var plan = Program.load(server.registryAccess(), Identifier.parse("example:paid"));
-        var ledger = new Ledger();
+        MinecraftServer server = test.getLevel().getServer();
+        Program plan = Program.load(server.registryAccess(), Identifier.parse("example:paid"));
+        Ledger ledger = new Ledger();
         ledger.bootstrap(plan, 23);
-        var mock =
-                new net.neoforged.neoforge.common.util.FakePlayer(
+        FakePlayer mock =
+                new FakePlayer(
                         test.getLevel(),
-                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "test-inventory"));
-        var who = new Ledger.Origin(mock.getUUID(), "Mock", "minecraft:overworld", 0, 0);
-        var before = ledger.snapshot();
+                        new GameProfile(UUID.randomUUID(), "test-inventory"));
+        Ledger.Origin who = new Ledger.Origin(mock.getUUID(), "Mock", "minecraft:overworld", 0, 0);
+        CompoundTag before = ledger.snapshot();
         try {
             ledger.fire(plan, who, "example:enter", mock);
             test.fail("free entry");
         } catch (IllegalStateException expected) {
             test.assertTrue(before.equals(ledger.snapshot()), "unpaid entry mutated state");
         }
-        var coin = net.minecraft.world.item.Items.EMERALD;
-        mock.getInventory().add(new net.minecraft.world.item.ItemStack(coin, 4));
+        Item coin = Items.EMERALD;
+        mock.getInventory().add(new ItemStack(coin, 4));
         ledger.fire(plan, who, "example:enter", mock);
         ledger.fire(plan, who, "example:enter", mock);
         test.assertTrue(mock.getInventory().countItem(coin) == 2, "duplicate charge");
@@ -214,7 +225,7 @@ final class EventTests {
         ledger.fire(plan, who, "example:enter", mock);
         test.assertTrue(mock.getInventory().countItem(coin) == 0, "wrong balance");
         for (int i = 0; i < 2400; i++) ledger.tick(plan);
-        var refund = new Ledger(ledger.snapshot());
+        Ledger refund = new Ledger(ledger.snapshot());
         test.assertTrue(
                 refund.withdrawRefund(mock) == 4
                         && new Ledger(refund.snapshot()).withdrawRefund(mock) == 0,

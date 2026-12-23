@@ -1,31 +1,48 @@
 package com.iafenvoy.causalitytest.probe;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.iafenvoy.causality.BookIndex;
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.WorldObject;
-import com.iafenvoy.causality.runtime.Books;
-import com.iafenvoy.causality.runtime.GraphExport;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
-
+import com.iafenvoy.causality.data.history.Almanac;
+import com.iafenvoy.causality.data.history.BookIndex;
+import com.iafenvoy.causality.data.world.WorldObject;
+import com.iafenvoy.causality.registry.CausalityDataComponents;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
+import com.iafenvoy.causality.runtime.history.Books;
+import com.iafenvoy.causality.runtime.history.GraphExport;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 final class HistoryTests {
     static void civilization(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var p = Program.load(server.registryAccess(), Identifier.parse("example:civilization"));
-        var l = new Ledger();
-        l.bind("example:civilization", p.version());
+        MinecraftServer server = test.getLevel().getServer();
+        Program p = Program.load(server.registryAccess(), Identifier.parse("example:civilization"));
+        Ledger l = new Ledger();
+        l.bind("example:civilization", p);
         long start = System.nanoTime();
         l.bootstrap(p, 42);
         long elapsed = System.nanoTime() - start;
-        var anchor = l.snapshot();
-        var all = l.objects(p, true);
-        var live = l.objects(p, false);
+        CompoundTag anchor = l.snapshot();
+        List<WorldObject> all = l.objects(p, true);
+        List<WorldObject> live = l.objects(p, false);
         test.assertTrue(
                 l.time() == 0
                         && l.pending() == 1 + live.size()
@@ -41,42 +58,42 @@ final class HistoryTests {
         test.assertTrue(
                 all.stream().map(WorldObject::name).distinct().count() == all.size(),
                 "duplicate object name");
-        var dead = all.stream().filter(o -> !o.alive()).findFirst().orElseThrow();
-        var events = l.objectHistory(dead.id(), Long.MAX_VALUE, 512);
+        WorldObject dead = all.stream().filter(o -> !o.alive()).findFirst().orElseThrow();
+        List<Long> events = l.objectHistory(dead.id(), Long.MAX_VALUE, 512);
         test.assertTrue(
                 events.contains(dead.origin()) && events.getFirst() == dead.lastEvent(),
                 "missing object lineage");
-        var archive =
+        List<String> archive =
                 l.read(
                         new BookIndex(Identifier.parse("example:civilization"), Long.MIN_VALUE, 0),
                         p.history());
         test.assertTrue(
                 !archive.isEmpty() && archive.stream().noneMatch(x -> x.contains("{")),
                 "unexpanded chronicle");
-        var book = new BookIndex(Identifier.parse("example:civilization"), Long.MIN_VALUE, 0);
-        var english = l.read(book, p.history(), "en_us");
+        BookIndex book = new BookIndex(Identifier.parse("example:civilization"), Long.MIN_VALUE, 0);
+        List<String> english = l.read(book, p.history(), "en_us");
         test.assertTrue(!english.equals(archive) && new Ledger(anchor).read(book, p.history(), "en_us").equals(english), "frozen name translations");
         test.assertTrue(l.calendar().changes().stream().allMatch(c -> c.generated().frozen().localized("zh_cn").equals(c.era().name())), "era snapshot");
-        var other = new Ledger();
-        other.bind("example:civilization", p.version());
+        Ledger other = new Ledger();
+        other.bind("example:civilization", p);
         other.bootstrap(p, 42);
         test.assertTrue(anchor.equals(other.snapshot()), "history replay drift");
         long restore = System.nanoTime();
-        var restored = new Ledger(anchor);
+        Ledger restored = new Ledger(anchor);
         restore = System.nanoTime() - restore;
-        var preview = new Ledger(anchor);
+        Ledger preview = new Ledger(anchor);
         preview.explain(p, Ledger.Origin.WORLD, "example:replace", null);
         test.assertTrue(preview.snapshot().equals(anchor), "dry run changed committed names");
-        var control = new Ledger(anchor);
-        for (var trial : List.of(preview, control)) trial.fire(p, Ledger.Origin.WORLD, "example:replace", null);
+        Ledger control = new Ledger(anchor);
+        for (Ledger trial : List.of(preview, control)) trial.fire(p, Ledger.Origin.WORLD, "example:replace", null);
         test.assertTrue(preview.objects(p, true).size() > all.size() && preview.snapshot().equals(control.snapshot()), "reservation leaked from preview");
-        var branch = new Ledger(anchor);
+        Ledger branch = new Ledger(anchor);
         branch.fire(p, Ledger.Origin.WORLD, "example:disaster", null);
         test.assertTrue(
                 !branch.objects(p, false).equals(live)
                         && new Ledger(anchor).objects(p, false).equals(live),
                 "branch leaked through anchor");
-        var seedB = new Ledger();
+        Ledger seedB = new Ledger();
         seedB.bootstrap(p, 43);
         test.assertTrue(
                 !seedB.objects(p, true).equals(all), "different seeds produced same history");
@@ -96,23 +113,23 @@ final class HistoryTests {
         }
         test.assertTrue(
                 restored.snapshot().equals(l.snapshot()), "split skip differs from long skip");
-        for (var o : all)
+        for (WorldObject o : all)
             if (!o.alive())
                 test.assertTrue(l.object(p, o.id()).orElseThrow().equals(o), "tombstone mutated");
         for (long id = 1; id <= l.serial(); id++)
             for (long source : l.causes(id))
                 test.assertTrue(source > 0 && source < id, "invalid dependency");
         try {
-            var out = new java.io.ByteArrayOutputStream();
-            net.minecraft.nbt.NbtIo.writeCompressed(anchor, out);
-            var file =
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(anchor, out);
+            Path file =
                     GraphExport.write(
                             l.snapshot(),
                             "Civilization",
                             server.getServerDirectory().resolve("civilization-graphs"));
-            var graph = JsonParser.parseString(java.nio.file.Files.readString(file)).getAsJsonObject();
+            JsonObject graph = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             test.assertTrue(graph.getAsJsonObject("names").size() >= all.size() && graph.has("dates"), "missing name dictionary");
-            test.assertTrue(graph.getAsJsonArray("nodes").asList().stream().map(e -> e.getAsJsonObject())
+            test.assertTrue(graph.getAsJsonArray("nodes").asList().stream().map(JsonElement::getAsJsonObject)
                     .anyMatch(n -> n.has("title") && n.getAsJsonObject("variants").getAsJsonObject("en_us").has("title")), "missing localized titles");
             Causality.LOGGER.info(
                     "Civilization history={}ms events={} objects={} alive={} eras={} bytes={}"
@@ -127,17 +144,17 @@ final class HistoryTests {
                     jump / 1000000,
                     l.serial(),
                     file);
-        } catch (java.io.IOException ex) {
-            throw new java.io.UncheckedIOException(ex);
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
         }
         test.succeed();
     }
 
     static void growth(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var p = Program.load(server.registryAccess(), Identifier.parse("example:civilization"));
+        MinecraftServer server = test.getLevel().getServer();
+        Program p = Program.load(server.registryAccess(), Identifier.parse("example:civilization"));
         // A fresh isolated ledger exercises the same rules without the historical bootstrap.
-        var l = new Ledger();
+        Ledger l = new Ledger();
         l.fire(p, Ledger.Origin.WORLD, "example:rise", null);
         long year = p.calendar().ticksPerYear();
         l.skip(year / 2);
@@ -145,10 +162,10 @@ final class HistoryTests {
         l.fire(p, Ledger.Origin.WORLD, "example:grant", null);
         l.skip(year / 2 - 1);
         l.tick(p);
-        var o = l.object(p, "1").orElseThrow();
+        WorldObject o = l.object(p, "1").orElseThrow();
         test.assertTrue(
                 o.stats().get("wealth") == 4498 && l.pending() == 1, "growth crossed early");
-        var copy = new Ledger(l.snapshot());
+        Ledger copy = new Ledger(l.snapshot());
         l.tick(p);
         copy.skip(1);
         copy.tick(p);
@@ -163,29 +180,29 @@ final class HistoryTests {
     }
 
     static void books(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var plan = Program.load(server.registryAccess(), Identifier.parse("example:cup"));
-        var ledger = new Ledger();
+        MinecraftServer server = test.getLevel().getServer();
+        Program plan = Program.load(server.registryAccess(), Identifier.parse("example:cup"));
+        Ledger ledger = new Ledger();
         ledger.bootstrap(plan, 23);
-        var catalog = plan.history();
-        var author = Identifier.parse("example:boatman");
-        var dynamic = new BookIndex(author, -2400, 0);
-        var copy =
+        Almanac catalog = plan.history();
+        Identifier author = Identifier.parse("example:boatman");
+        BookIndex dynamic = new BookIndex(author, -2400, 0);
+        ItemStack copy =
                 dynamic.apply(
-                        new net.minecraft.world.item.ItemStack(
-                                net.minecraft.world.item.Items.PAPER));
+                        new ItemStack(
+                                Items.PAPER));
         test.assertTrue(
-                copy.get(BookIndex.TYPE.get()).equals(dynamic)
+                copy.get(CausalityDataComponents.BOOK_INDEX.get()).equals(dynamic)
                         && !copy.has(
-                                net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT),
+                                DataComponents.WRITTEN_BOOK_CONTENT),
                 "component-only external item");
-        var ops =
+        RegistryOps<JsonElement> ops =
                 server.registryAccess()
-                        .createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        var codec = net.minecraft.world.item.ItemStack.CODEC;
-        var encoded = codec.encodeStart(ops, copy).getOrThrow();
+                        .createSerializationContext(JsonOps.INSTANCE);
+        Codec<ItemStack> codec = ItemStack.CODEC;
+        JsonElement encoded = codec.encodeStart(ops, copy).getOrThrow();
         test.assertTrue(
-                codec.parse(ops, encoded).getOrThrow().get(BookIndex.TYPE.get()).equals(dynamic)
+                codec.parse(ops, encoded).getOrThrow().get(CausalityDataComponents.BOOK_INDEX.get()).equals(dynamic)
                         && !encoded.toString().contains("渡口"),
                 "stack roundtrip");
         test.assertTrue(
@@ -197,9 +214,9 @@ final class HistoryTests {
                         .error()
                         .isPresent(),
                 "inverted interval");
-        var loan =
-                Books.issue(catalog, ledger, author.toString(), 1, true).get(BookIndex.TYPE.get());
-        var actor = new Ledger.Origin(new UUID(2, 7), "Test", "minecraft:overworld", 0, 0);
+        BookIndex loan =
+                Books.issue(catalog, ledger, author.toString(), 1, true).get(CausalityDataComponents.BOOK_INDEX.get());
+        Ledger.Origin actor = new Ledger.Origin(new UUID(2, 7), "Test", "minecraft:overworld", 0, 0);
         ledger.rename(actor.actor(), "青舟");
         ledger.fire(plan, actor, "example:enter", null);
         ledger.rename(actor.actor(), "新名");
@@ -218,10 +235,11 @@ final class HistoryTests {
             ledger.fire(plan, actor, "example:enter", null);
         }
         String oldTrace = ledger.trace(2);
-        var snapshot = ledger.snapshot();
+        CompoundTag snapshot = ledger.snapshot();
         test.assertTrue(
-                snapshot.contains("journal_1") && !snapshot.contains("event_1"), "unsealed tail");
-        var restored = new Ledger(snapshot);
+                !snapshot.getCompoundOrEmpty("journal").getListOrEmpty("blocks").isEmpty()
+                        && snapshot.getCompoundOrEmpty("journal").getListOrEmpty("tail").size() == ledger.serial() % 128, "unsealed tail");
+        Ledger restored = new Ledger(snapshot);
         test.assertTrue(oldTrace.equals(restored.trace(2)), "compressed trace drift");
         test.assertTrue(
                 restored.read(dynamic, catalog).size() == 64

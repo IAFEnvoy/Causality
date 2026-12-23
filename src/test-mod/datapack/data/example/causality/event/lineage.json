@@ -42,10 +42,8 @@
       "then": [
         {
           "type": "causality:spawn",
-          "value": [
-            "example:sect",
-            1
-          ]
+          "object_type": "example:sect",
+          "count": 1
         },
         {
           "type": "causality:chronicle",
@@ -54,7 +52,7 @@
       ],
       "when": {
         "type": "causality:capacity",
-        "value": "example:sect"
+        "object_type": "example:sect"
       }
     }
   ]

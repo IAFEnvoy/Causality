@@ -2,11 +2,13 @@ package com.iafenvoy.causalitytest.probe;
 
 import cc.sighs.rewind.api.RewindApi;
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.runtime.*;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
 import com.iafenvoy.npc.runtime.NpcRuntime;
 import com.iafenvoy.npc.state.*;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.function.Consumer;

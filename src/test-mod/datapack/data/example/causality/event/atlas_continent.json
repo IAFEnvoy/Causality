@@ -11,18 +11,14 @@
       "on": "causality:continent_active",
       "when": {
         "type": "causality:fact",
-        "value": [
-          "seen",
-          false
-        ]
+        "fact": "seen",
+        "value": false
       },
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "seen",
-            true
-          ]
+          "fact": "seen",
+          "value": true
         },
         {
           "type": "causality:chronicle",

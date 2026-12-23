@@ -1,8 +1,8 @@
 package com.iafenvoy.causality.command.server;
 
-import com.iafenvoy.causality.WorldObject;
 import com.iafenvoy.causality.command.ServerCommandManager;
-import com.iafenvoy.causality.runtime.Ledger;
+import com.iafenvoy.causality.data.world.WorldObject;
+import com.iafenvoy.causality.runtime.engine.Ledger;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.StringJoiner;
 
 import static com.iafenvoy.causality.command.ServerCommandManager.report;
-import static com.iafenvoy.causality.runtime.ServerRuntime.active;
+import static com.iafenvoy.causality.runtime.engine.ServerRuntime.active;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 

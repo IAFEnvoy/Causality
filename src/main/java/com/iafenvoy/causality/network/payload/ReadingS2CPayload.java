@@ -1,7 +1,7 @@
 package com.iafenvoy.causality.network.payload;
 
-import com.iafenvoy.causality.BookIndex;
 import com.iafenvoy.causality.Causality;
+import com.iafenvoy.causality.data.history.BookIndex;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;

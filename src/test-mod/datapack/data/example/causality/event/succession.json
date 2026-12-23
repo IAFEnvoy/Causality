@@ -18,10 +18,8 @@
         },
         {
           "type": "causality:spawn",
-          "value": [
-            "example:realm",
-            1
-          ]
+          "object_type": "example:realm",
+          "count": 1
         }
       ]
     },
@@ -31,24 +29,18 @@
       "then": [
         {
           "type": "causality:stat_add",
-          "value": [
-            "power",
-            -15
-          ]
+          "stat": "power",
+          "amount": -15
         },
         {
           "type": "causality:stat_add",
-          "value": [
-            "wealth",
-            -300
-          ]
+          "stat": "wealth",
+          "amount": -300
         },
         {
           "type": "causality:spawn",
-          "value": [
-            "example:realm",
-            1
-          ]
+          "object_type": "example:realm",
+          "count": 1
         },
         {
           "type": "causality:chronicle",
@@ -61,15 +53,13 @@
         "value": [
           {
             "type": "causality:stat",
-            "value": [
-              "wealth",
-              "ge",
-              800
-            ]
+            "stat": "wealth",
+            "comparison": "ge",
+            "amount": 800
           },
           {
             "type": "causality:capacity",
-            "value": "example:realm"
+            "object_type": "example:realm"
           }
         ]
       }
@@ -80,10 +70,8 @@
       "then": [
         {
           "type": "causality:stat_add",
-          "value": [
-            "power",
-            -25
-          ]
+          "stat": "power",
+          "amount": -25
         },
         {
           "type": "causality:chronicle",

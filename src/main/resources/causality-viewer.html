@@ -15,10 +15,11 @@ g.node:hover .dot,g.node:focus .dot{stroke:#172f40;stroke-width:3}
 aside .lead{background:#edf7f5;color:#195951;padding:11px 13px;border-radius:8px;line-height:1.8;margin:10px 0}
 aside p{margin:5px 0;white-space:pre-wrap}aside button small,aside button strong{display:block}aside button strong{font-weight:600}aside details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--green)}
 @media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) clamp(350px,29vw,460px)}}
+#ui-language{color:var(--ink);background:white}
 </style>
 <header><strong>天衍 · 因果图谱</strong><small>CAUSALITY / 01</small><span id="meta">离线查看器</span><select id="ui-language" aria-label="界面语言"><option value="en">English</option><option value="zh-CN">简体中文</option></select><label class="pick" for="file" tabindex="0" role="button">打开 JSON 文件</label><input hidden id="file" type="file" accept=".json,application/json"></header>
 <div id="error" role="alert" hidden></div>
-<section id="welcome"><svg width="156" height="76" style="margin:auto" viewBox="0 0 156 76"><path d="M20 38L78 12L136 38L78 64Z" fill="none" stroke="#87aaa8" stroke-width="2"/><g fill="#087e74"><circle cx="20" cy="38" r="9"/><circle cx="78" cy="12" r="7"/><circle cx="78" cy="64" r="7"/><circle cx="136" cy="38" r="9"/></g></svg><h1>将 events.json 拖到这里</h1><p>在游戏或服务端控制台执行 <code>/causality export</code><br>选择同一目录下的事件图文件，查看触发链和事实来源。</p><small>文件只在本机读取，不上传。导出内容可能包含未公开剧情和玩家标识。</small></section>
+<section id="welcome"><svg width="156" height="76" style="margin:auto" viewBox="0 0 156 76"><path d="M20 38L78 12L136 38L78 64Z" fill="none" stroke="#87aaa8" stroke-width="2"/><g fill="#087e74"><circle cx="20" cy="38" r="9"/><circle cx="78" cy="12" r="7"/><circle cx="78" cy="64" r="7"/><circle cx="136" cy="38" r="9"/></g></svg><h1>将事件图 JSON 拖到这里</h1><p>在游戏或服务端控制台执行 <code>/causality export</code><br>选择同一目录下的事件图文件，查看触发链和事实来源。</p><small>文件只在本机读取，不上传。导出内容可能包含未公开剧情和玩家标识。</small></section>
 <section id="app" hidden>
 <nav><input type="search" id="q" placeholder="搜索名称、@对象号、#事件号"><select id="language" aria-label="历史名称语言" title="只切换冻结名称，不翻译剧情原文和调试日志" hidden></select><select id="kind" aria-label="节点类别"><option value="">全部节点</option><option value="past">前史</option><option value="live">开局后</option><option value="pending">待办预约</option></select><select id="scope" aria-label="因果范围"><option value="all">完整图谱</option><option value="up">追溯前因</option><option value="down">查看后果</option><option value="near">直接关联</option></select><select id="level" aria-label="记录等级"><option value="0">全部记录</option><option value="1">摘要及以上</option><option value="2">普通及以上</option><option value="3">重大及以上</option><option value="4">传奇</option></select><div class="display" role="group" aria-label="事件显示方式">
 <button id="cards" aria-pressed="true" title="卡片 · 自适应">卡片</button>
@@ -40,7 +41,7 @@ const english = {
  "天衍 · 因果图谱": "Causality · Event Graph",
  "离线查看器": "Local viewer",
  "打开 JSON 文件": "Open JSON file",
- "将 events.json 拖到这里": "Drop events.json here",
+ "将事件图 JSON 拖到这里": "Drop an event graph JSON file here",
  "在游戏或服务端控制台执行": "In-game or in the server console, run",
  "选择同一目录下的事件图文件，查看触发链和事实来源。": "Open the exported graph file to follow triggers and fact sources.",
  "文件只在本机读取，不上传。导出内容可能包含未公开剧情和玩家标识。": "Files are read locally and never uploaded. Exports may contain hidden story content and player identifiers.",
@@ -408,7 +409,7 @@ function filter(focus=false){
 function reset(focus=false){$('q').value='';$('level').value='0';$('kind').value='';$('scope').value='all';filter(focus)}
 function jump(id){selected=id;reset(true)}
 function elem(tag,text,parent=panel){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
-function phase(n){return n.kind==='pending'?t('待办预约'):msg('phase',{period:t(n.tick<0?t('前史'):t('开局后')),kind:n.kind==='chapter'?t('章节'):msg('event')})}
+function phase(n){return n.kind==='pending'?t('待办预约'):msg('phase',{period:t(n.tick<0?'前史':'开局后'),kind:n.kind==='chapter'?t('章节'):msg('event')})}
 function overview(n){
  if(n.kind==='pending')return msg('pendingOverview',{signal:n.signal||t('未知')})+(String(n.date).startsWith('≈')?msg('estimate'):'');
  const source=n.incoming.find(e=>e.type==='trigger');

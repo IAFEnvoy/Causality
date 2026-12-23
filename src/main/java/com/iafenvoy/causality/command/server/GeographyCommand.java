@@ -1,13 +1,13 @@
 package com.iafenvoy.causality.command.server;
 
-import com.iafenvoy.causality.SectSite;
-import com.iafenvoy.causality.WorldObject;
 import com.iafenvoy.causality.command.ServerCommandManager;
 import com.iafenvoy.causality.compat.sect.SectGeography;
-import com.iafenvoy.causality.data.Simulation;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
-import com.iafenvoy.causality.runtime.ServerRuntime;
+import com.iafenvoy.causality.data.simulation.Simulation;
+import com.iafenvoy.causality.data.world.SectSite;
+import com.iafenvoy.causality.data.world.WorldObject;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
+import com.iafenvoy.causality.runtime.engine.ServerRuntime;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -25,7 +25,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static com.iafenvoy.causality.Causality.LOGGER;
 import static com.iafenvoy.causality.command.ServerCommandManager.report;
-import static com.iafenvoy.causality.runtime.ServerRuntime.active;
+import static com.iafenvoy.causality.runtime.engine.ServerRuntime.active;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 

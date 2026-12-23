@@ -1,10 +1,10 @@
 package com.iafenvoy.causality.compat.sect;
 
-import com.iafenvoy.causality.Geography;
-import com.iafenvoy.causality.SectSite;
-import com.iafenvoy.causality.data.Simulation;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.ServerRuntime;
+import com.iafenvoy.causality.data.simulation.Simulation;
+import com.iafenvoy.causality.data.world.Geography;
+import com.iafenvoy.causality.data.world.SectSite;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.ServerRuntime;
 import com.iafenvoy.mxt.sect.api.*;
 import com.iafenvoy.mxt.sect.atlas.ContinentId;
 import net.minecraft.server.MinecraftServer;
@@ -67,8 +67,7 @@ public final class SectGeography {
         return plate.map(continentId -> directory(level, continentId, language)).orElseGet(() -> CompletableFuture.completedFuture(List.of()));
     }
 
-    public static CompletableFuture<List<SectSite>> surveyActive(
-            ServerLevel level, Ledger.Origin point, String language) {
+    public static CompletableFuture<List<SectSite>> surveyActive(ServerLevel level, Ledger.Origin point, String language) {
         return SectApi.locationAtAsync(level, point.blockX(), point.blockZ()).thenComposeAsync(loc -> loc.flatMap(LocationInfo::continent)
                 .filter(id -> key(id).equals(point.geography().continent()))
                 .map(id -> directory(level, id, language))

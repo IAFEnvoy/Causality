@@ -13,17 +13,13 @@
       "then": [
         {
           "type": "causality:spawn",
-          "value": [
-            "example:outpost",
-            1
-          ]
+          "object_type": "example:outpost",
+          "count": 1
         },
         {
           "type": "causality:spawn",
-          "value": [
-            "example:sect",
-            1
-          ]
+          "object_type": "example:sect",
+          "count": 1
         },
         {
           "type": "causality:link",
@@ -134,10 +130,8 @@
         },
         {
           "type": "causality:add",
-          "value": [
-            "rewards",
-            1
-          ]
+          "fact": "rewards",
+          "amount": 1
         }
       ],
       "when": {
@@ -164,10 +158,8 @@
         },
         {
           "type": "causality:add",
-          "value": [
-            "count",
-            1
-          ]
+          "fact": "count",
+          "amount": 1
         },
         {
           "type": "causality:instance",
@@ -182,10 +174,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "count",
-            1
-          ]
+          "fact": "count",
+          "amount": 1
         }
       ],
       "when": {
@@ -202,10 +192,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "count",
-            1
-          ]
+          "fact": "count",
+          "amount": 1
         }
       ]
     },
@@ -215,10 +203,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "count",
-            1
-          ]
+          "fact": "count",
+          "amount": 1
         }
       ]
     },
@@ -228,10 +214,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "count",
-            1
-          ]
+          "fact": "count",
+          "amount": 1
         }
       ]
     }

@@ -13,10 +13,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "herbs",
-            1
-          ]
+          "fact": "herbs",
+          "amount": 1
         }
       ]
     },
@@ -25,26 +23,20 @@
       "every": "1y",
       "when": {
         "type": "causality:ge",
-        "value": [
-          "herbs",
-          12
-        ]
+        "fact": "herbs",
+        "amount": 12
       },
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "herbs",
-            -12
-          ]
+          "fact": "herbs",
+          "amount": -12
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "furnace",
-            "3d",
-            "example:open_furnace"
-          ]
+          "key": "furnace",
+          "delay": "3d",
+          "signal": "example:open_furnace"
         },
         {
           "type": "causality:chronicle",
@@ -58,10 +50,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "batches",
-            1
-          ]
+          "fact": "batches",
+          "amount": 1
         },
         {
           "type": "causality:chronicle",

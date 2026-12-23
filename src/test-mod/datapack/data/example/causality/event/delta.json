@@ -18,30 +18,24 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "year",
-            1
-          ]
+          "fact": "year",
+          "amount": 1
         },
         {
           "type": "causality:roll",
-          "value": [
-            "risk",
-            "river",
-            "year",
-            100
-          ]
+          "fact": "risk",
+          "slot": "river",
+          "round": "year",
+          "bound": 100
         },
         {
           "type": "causality:add",
-          "value": [
-            "risk",
-            25
-          ]
+          "fact": "risk",
+          "amount": 25
         },
         {
           "type": "causality:emit",
-          "value": "example:survey"
+          "signal": "example:survey"
         }
       ]
     },
@@ -51,30 +45,24 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "year",
-            1
-          ]
+          "fact": "year",
+          "amount": 1
         },
         {
           "type": "causality:roll",
-          "value": [
-            "risk",
-            "river",
-            "year",
-            100
-          ]
+          "fact": "risk",
+          "slot": "river",
+          "round": "year",
+          "bound": 100
         },
         {
           "type": "causality:add",
-          "value": [
-            "risk",
-            -25
-          ]
+          "fact": "risk",
+          "amount": -25
         },
         {
           "type": "causality:emit",
-          "value": "example:survey"
+          "signal": "example:survey"
         }
       ]
     },
@@ -84,22 +72,18 @@
       "then": [
         {
           "type": "causality:add_fact",
-          "value": [
-            "risk",
-            "silt"
-          ]
+          "fact": "risk",
+          "source": "silt"
         },
         {
           "type": "causality:emit",
-          "value": "example:production"
+          "signal": "example:production"
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "market",
-            20,
-            "example:market"
-          ]
+          "key": "market",
+          "delay": 20,
+          "signal": "example:market"
         }
       ]
     },
@@ -109,10 +93,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "grain",
-            6
-          ]
+          "fact": "grain",
+          "amount": 6
         },
         {
           "type": "causality:chronicle",
@@ -121,10 +103,8 @@
       ],
       "when": {
         "type": "causality:lt",
-        "value": [
-          "risk",
-          60
-        ]
+        "fact": "risk",
+        "amount": 60
       }
     },
     {
@@ -133,10 +113,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "money",
-            4
-          ]
+          "fact": "money",
+          "amount": 4
         },
         {
           "type": "causality:chronicle",
@@ -145,10 +123,8 @@
       ],
       "when": {
         "type": "causality:lt",
-        "value": [
-          "risk",
-          60
-        ]
+        "fact": "risk",
+        "amount": 60
       }
     },
     {
@@ -157,10 +133,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "grain",
-            -2
-          ]
+          "fact": "grain",
+          "amount": -2
         },
         {
           "type": "causality:chronicle",
@@ -169,10 +143,8 @@
       ],
       "when": {
         "type": "causality:ge",
-        "value": [
-          "risk",
-          60
-        ]
+        "fact": "risk",
+        "amount": 60
       }
     },
     {
@@ -181,10 +153,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "money",
-            0
-          ]
+          "fact": "money",
+          "amount": 0
         },
         {
           "type": "causality:chronicle",
@@ -193,10 +163,8 @@
       ],
       "when": {
         "type": "causality:ge",
-        "value": [
-          "risk",
-          60
-        ]
+        "fact": "risk",
+        "amount": 60
       }
     },
     {
@@ -205,36 +173,28 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "grain",
-            -3
-          ]
+          "fact": "grain",
+          "amount": -3
         },
         {
           "type": "causality:set",
-          "value": [
-            "grain_available",
-            0
-          ]
+          "fact": "grain_available",
+          "value": 0
         },
         {
           "type": "causality:add_fact",
-          "value": [
-            "grain_available",
-            "grain"
-          ]
+          "fact": "grain_available",
+          "source": "grain"
         },
         {
           "type": "causality:emit",
-          "value": "example:supply"
+          "signal": "example:supply"
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "budget",
-            50,
-            "example:budget"
-          ]
+          "key": "budget",
+          "delay": 50,
+          "signal": "example:budget"
         }
       ]
     },
@@ -244,17 +204,13 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "money",
-            -4
-          ]
+          "fact": "money",
+          "amount": -4
         },
         {
           "type": "causality:add",
-          "value": [
-            "grain",
-            5
-          ]
+          "fact": "grain",
+          "amount": 5
         },
         {
           "type": "causality:chronicle",
@@ -263,10 +219,8 @@
       ],
       "when": {
         "type": "causality:lt",
-        "value": [
-          "grain_available",
-          6
-        ]
+        "fact": "grain_available",
+        "amount": 6
       }
     },
     {
@@ -275,10 +229,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "money",
-            2
-          ]
+          "fact": "money",
+          "amount": 2
         },
         {
           "type": "causality:chronicle",
@@ -287,10 +239,8 @@
       ],
       "when": {
         "type": "causality:ge",
-        "value": [
-          "grain_available",
-          6
-        ]
+        "fact": "grain_available",
+        "amount": 6
       }
     },
     {
@@ -299,28 +249,22 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "money",
-            1
-          ]
+          "fact": "money",
+          "amount": 1
         },
         {
           "type": "causality:set",
-          "value": [
-            "money_available",
-            0
-          ]
+          "fact": "money_available",
+          "value": 0
         },
         {
           "type": "causality:add_fact",
-          "value": [
-            "money_available",
-            "money"
-          ]
+          "fact": "money_available",
+          "source": "money"
         },
         {
           "type": "causality:emit",
-          "value": "example:works"
+          "signal": "example:works"
         }
       ]
     },
@@ -330,17 +274,13 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "money",
-            -5
-          ]
+          "fact": "money",
+          "amount": -5
         },
         {
           "type": "causality:set",
-          "value": [
-            "silt",
-            0
-          ]
+          "fact": "silt",
+          "value": 0
         },
         {
           "type": "causality:chronicle",
@@ -348,19 +288,15 @@
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "winter",
-            20,
-            "example:winter"
-          ]
+          "key": "winter",
+          "delay": 20,
+          "signal": "example:winter"
         }
       ],
       "when": {
         "type": "causality:ge",
-        "value": [
-          "money_available",
-          5
-        ]
+        "fact": "money_available",
+        "amount": 5
       }
     },
     {
@@ -369,10 +305,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "silt",
-            8
-          ]
+          "fact": "silt",
+          "amount": 8
         },
         {
           "type": "causality:chronicle",
@@ -380,19 +314,15 @@
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "winter",
-            20,
-            "example:winter"
-          ]
+          "key": "winter",
+          "delay": 20,
+          "signal": "example:winter"
         }
       ],
       "when": {
         "type": "causality:lt",
-        "value": [
-          "money_available",
-          5
-        ]
+        "fact": "money_available",
+        "amount": 5
       }
     },
     {
@@ -401,10 +331,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "silt",
-            3
-          ]
+          "fact": "silt",
+          "amount": 3
         },
         {
           "type": "causality:chronicle",

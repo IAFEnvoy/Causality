@@ -68,7 +68,7 @@ Minecraft 26.1.2 · NeoForge 26.1.2.130 · Java 25 · Jupiter 2.4.3 · Saturn 1.
 
 ## 管理员导出事件图
 
-使用拥有 `COMMANDS_ADMIN` 权限的账号执行 `/causality export`，或在服务端控制台执行 `causality export`。导出到服务端工作目录 `causality-exports/<时间戳-唯一后缀>/`，含 `events.json` 和 `viewer.html`。Test Client 默认在 `../run-test-client/causality-exports`。双击网页后拖入 JSON，离线使用，无需安装依赖。专服管理员需要自己复制文件，命令不会将内容发给玩家。请勿公开文件：包括未揭示事件、玩家 UUID、署名与效果。
+使用拥有 `COMMANDS_ADMIN` 权限的账号执行 `/causality export`，或在服务端控制台执行 `causality export`。导出到服务端工作目录 `causality-exports/`，每次新增 `events-yyyyMMdd-HHmmss.json`（同秒追加序号），共用一份 `viewer.html`。Test Client 默认在 `../run-test-client/causality-exports`。双击网页后拖入 JSON，离线使用，无需安装依赖。专服管理员需要自己复制文件，命令不会将内容发给玩家。请勿公开文件：包括未揭示事件、玩家 UUID、署名与效果。
 
 「卡片 · 自适应」按事件列分配空间，不表示真实时间间隔；「点 · 等比例」按当前页首尾 Tick 线性定位，密集事件只做纵向避让。点击点可查看双时间，使用下方 +/− 以选中事件为中心横向缩放。新导出同时标注历法日期和 Tick，旧文件缺少日期时需重新导出。
 
@@ -84,7 +84,7 @@ Minecraft 26.1.2 · NeoForge 26.1.2.130 · Java 25 · Jupiter 2.4.3 · Saturn 1.
 
 最小时间线为 `{}`，没有事件、前史和加载提示。`identity` 默认开启，`max_codepoints` 为 16。写入 `history.definition` 即启用史书；连续前史另填 `history.simulation.duration`。`facts` 默认为空，连续前史允许省略 `chapters`。旧档升级见上方说明。
 
-以下基础注册表与下文三个规则注册表供其他模组在 `RegisterEvent` 中按 `CausalityResourceKeys` 注册代码实现，数据包只选择实现 ID。未知 ID 会报错，不会回退到默认值。
+以下基础注册表与下文三个规则注册表供其他模组通过 `DeferredRegister` 按 `CausalityResourceKeys` 注册代码实现，数据包只选择实现 ID。未知 ID 会报错，不会回退到默认值。
 
 | 注册表 | 数据包字段 | 内置值 |
 |---|---|---|
@@ -100,7 +100,7 @@ Minecraft 26.1.2 · NeoForge 26.1.2.130 · Java 25 · Jupiter 2.4.3 · Saturn 1.
 - `then` 依序执行，下面的“操作名:参数”分别表示 `type`（加 `causality:` 前缀）及 `value`：`set/add:[键,值]`，`add_fact:[目标,来源]`，`emit:信号`，`schedule:[名称,正延时,信号]`，`cancel:名称`。同主体同事件同名预约覆盖。`roll:[目标,槽,轮次键,上界]` 范围左闭右开；`rank:[字符串目标,分数键数组]` 同分按键名。空字符串可作专用名单，`join/withdraw/claim` 接名单键，`attendance:[名单,人数键]`，`standings:[名单,轮次键,上界]` 累加 UUID 分数，最多 64 人，同分 UUID 排序。名单不要与普通文本混写。
 - `cost` 只接受 Saturn `saturn:resource`，按链合并做精确结算；`saturn` 实体动作在提交后执行，需要在线玩家，不属于可回滚事务。`chronicle` 仅发布作者明确写出的文本，`{name}` 在提交时固化。物品仅携带作者和时段等索引。多作者、分卷、版本及借阅详见 [BOOKS.md](BOOKS.md)。前史 `before` 为 T0 前的刻数，章节按时间与 ID 排序，每章从 `choices` 等概率抽一个并派发可选信号。
 
-- 托管：`{"type":"causality:deposit","value":["entry",2]}`、`{"type":"causality:refund","value":"entry"}`、`{"type":"causality:refund_all","value":"entry"}`、`{"type":"causality:collect","value":"entry"}`。名称按事件和主体隔离，限 64 名付款人，只接受普通绿宝石，不与 Saturn 消耗混用。退款可以离线入账；每次领取至多 64，背包容不下的部分留在账本。`collect` 结清托管，不向另一个账户转账。
+- 托管：`{"type":"causality:deposit","key":"entry","amount":2}`、`{"type":"causality:refund","value":"entry"}`、`{"type":"causality:refund_all","value":"entry"}`、`{"type":"causality:collect","value":"entry"}`。名称按事件和主体隔离，限 64 名付款人，只接受普通绿宝石，不与 Saturn 消耗混用。退款可以离线入账；每次领取至多 64，背包容不下的部分留在账本。`collect` 结清托管，不向另一个账户转账。
 
 ## 性能和边界
 
@@ -144,7 +144,18 @@ Test Client 新建世界选「山河舆图（Sect 联动）」。在使用 Sect 
 事件标题示例（见 [politics.json](../src/test-mod/datapack/data/example/causality/event/politics.json)）：
 
 ```json
-{"type":"causality:event_name","value":{"pool":"example:wars","patterns":[{"en_us":"Battle of {stem}","zh_cn":"{stem}会战"}]}}
+{
+  "type": "causality:event_name",
+  "value": {
+    "pool": "example:wars",
+    "patterns": [
+      {
+        "en_us": "Battle of {stem}",
+        "zh_cn": "{stem}会战"
+      }
+    ]
+  }
+}
 ```
 
 每次事件只选择一次模板，语言切换不重抽。省略 `patterns` 时直接使用 `{stem}`。事件占位符由 Causality 解析，与 Saturn 词槽分开。
@@ -153,7 +164,7 @@ Test Client 新建世界选「山河舆图（Sect 联动）」。在使用 Sect 
 
 完整示例见 `../src/test-mod/datapack/data/example/causality` 的 `profile/assembly.json`、`event/assembly.json`、`event/hosts.json`、`simulation/tiers.json` 和 `simulation/lineage.json`。测试数据不随核心 JAR 发布。
 
-- 条件 `when`、效果 `then` 中的对象以及对象范围 `select` 可用 `type` 指定注册 ID。通过 RegisterEvent 把 MapCodec 注册到 CausalityResourceKeys 的 CONDITION_TYPE、EFFECT_TYPE、SELECTOR_TYPE。见 WorldRules 和测试 WorldTests。不支持旧版单键简写。扩展须确定性执行，只通过 RuleApi.Write 暂存写入，不能在规则求值时发物品或写外部状态。
+- 条件 `when`、效果 `then` 中的对象以及对象范围 `select` 可用 `type` 指定注册 ID。通过 `DeferredRegister` 把 MapCodec 注册到 CausalityResourceKeys 的 CONDITION_TYPE、EFFECT_TYPE、SELECTOR_TYPE。见 CausalityConditionTypes、CausalityEffectTypes、CausalitySelectorTypes 和测试 FixtureRuleTypes。不支持旧版单键简写。扩展须确定性执行，只通过 RuleApi.Write 暂存写入，不能在规则求值时发物品或写外部状态。
 - `causality:instance` 支持 `series + key + edition`，同系列可并行；到期规则用 `key: "$due"` 定位。全届领取与逐人领取不能混用。参见 [实例示例](event-instances.md)。
 - `causality:link` 支持 kind、from、to、mutual、strength、duration、remove；`causality:linked` 检查关系。WorldHistory 提供 instances、relations(id,tick)、relationHistory，关系左闭右开，closedBy 可追溯解除事件。
 - simulation 的 `tiers` 可按 world、continent、domain、dimension、region、local 配置 `interval`（逻辑刻）和 `budget`（每服务端刻派发上限）。未配层沿用 world_ticks 或 sample_ticks。超额保留队列，不跳过事件。只计算活动采样，不遍历世界。

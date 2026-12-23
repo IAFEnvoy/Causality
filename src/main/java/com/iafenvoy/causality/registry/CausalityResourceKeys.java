@@ -1,9 +1,16 @@
 package com.iafenvoy.causality.registry;
 
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.RuleApi;
-import com.iafenvoy.causality.calendar.CalendarSystem;
-import com.iafenvoy.causality.data.*;
+import com.iafenvoy.causality.api.RuleApi;
+import com.iafenvoy.causality.data.ProfileDefinition;
+import com.iafenvoy.causality.data.calendar.CalendarDefinition;
+import com.iafenvoy.causality.data.calendar.CalendarSystem;
+import com.iafenvoy.causality.data.event.EventDefinition;
+import com.iafenvoy.causality.data.history.HistoryDefinition;
+import com.iafenvoy.causality.data.history.NameFallback;
+import com.iafenvoy.causality.data.simulation.RegionProvider;
+import com.iafenvoy.causality.data.simulation.SimulationDefinition;
+import com.iafenvoy.causality.data.world.ObjectDefinition;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.Component;

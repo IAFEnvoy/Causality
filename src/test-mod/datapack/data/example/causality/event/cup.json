@@ -17,11 +17,9 @@
       "then": [
         {
           "type": "causality:schedule",
-          "value": [
-            "close",
-            1200,
-            "example:close"
-          ]
+          "key": "close",
+          "delay": 1200,
+          "signal": "example:close"
         }
       ]
     },
@@ -31,7 +29,7 @@
       "then": [
         {
           "type": "causality:join",
-          "value": "players"
+          "roster": "players"
         },
         {
           "type": "causality:chronicle",
@@ -48,24 +46,20 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:not",
             "value": {
               "type": "causality:member",
-              "value": "players"
+              "roster": "players"
             }
           },
           {
             "type": "causality:lt",
-            "value": [
-              "count",
-              64
-            ]
+            "fact": "count",
+            "amount": 64
           }
         ]
       }
@@ -76,7 +70,7 @@
       "then": [
         {
           "type": "causality:withdraw",
-          "value": "players"
+          "roster": "players"
         }
       ],
       "when": {
@@ -84,14 +78,12 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:member",
-            "value": "players"
+            "roster": "players"
           }
         ]
       }
@@ -102,10 +94,8 @@
       "then": [
         {
           "type": "causality:attendance",
-          "value": [
-            "players",
-            "count"
-          ]
+          "roster": "players",
+          "fact": "count"
         }
       ]
     },
@@ -115,18 +105,14 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "extended",
-            true
-          ]
+          "fact": "extended",
+          "value": true
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "close",
-            1200,
-            "example:close"
-          ]
+          "key": "close",
+          "delay": 1200,
+          "signal": "example:close"
         },
         {
           "type": "causality:chronicle",
@@ -138,24 +124,18 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:lt",
-            "value": [
-              "count",
-              4
-            ]
+            "fact": "count",
+            "amount": 4
           },
           {
             "type": "causality:fact",
-            "value": [
-              "extended",
-              false
-            ]
+            "fact": "extended",
+            "value": false
           }
         ]
       }
@@ -166,10 +146,8 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "cancelled"
-          ]
+          "fact": "phase",
+          "value": "cancelled"
         },
         {
           "type": "causality:chronicle",
@@ -181,24 +159,18 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:lt",
-            "value": [
-              "count",
-              4
-            ]
+            "fact": "count",
+            "amount": 4
           },
           {
             "type": "causality:fact",
-            "value": [
-              "extended",
-              true
-            ]
+            "fact": "extended",
+            "value": true
           }
         ]
       }
@@ -209,14 +181,12 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "running"
-          ]
+          "fact": "phase",
+          "value": "running"
         },
         {
           "type": "causality:emit",
-          "value": "example:race"
+          "signal": "example:race"
         }
       ],
       "when": {
@@ -224,17 +194,13 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:ge",
-            "value": [
-              "count",
-              4
-            ]
+            "fact": "count",
+            "amount": 4
           }
         ]
       }
@@ -245,22 +211,18 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "round",
-            1
-          ]
+          "fact": "round",
+          "amount": 1
         },
         {
           "type": "causality:standings",
-          "value": [
-            "players",
-            "round",
-            100
-          ]
+          "roster": "players",
+          "round": "round",
+          "bound": 100
         },
         {
           "type": "causality:emit",
-          "value": "example:checkpoint"
+          "signal": "example:checkpoint"
         }
       ],
       "when": {
@@ -268,17 +230,13 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "running"
-            ]
+            "fact": "phase",
+            "value": "running"
           },
           {
             "type": "causality:lt",
-            "value": [
-              "round",
-              3
-            ]
+            "fact": "round",
+            "amount": 3
           }
         ]
       }
@@ -289,11 +247,9 @@
       "then": [
         {
           "type": "causality:schedule",
-          "value": [
-            "race",
-            200,
-            "example:race"
-          ]
+          "key": "race",
+          "delay": 200,
+          "signal": "example:race"
         }
       ],
       "when": {
@@ -301,10 +257,8 @@
         "value": [
           {
             "type": "causality:lt",
-            "value": [
-              "round",
-              3
-            ]
+            "fact": "round",
+            "amount": 3
           }
         ]
       }
@@ -315,10 +269,8 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "finished"
-          ]
+          "fact": "phase",
+          "value": "finished"
         },
         {
           "type": "causality:chronicle",
@@ -330,10 +282,8 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "round",
-              3
-            ]
+            "fact": "round",
+            "value": 3
           }
         ]
       }
@@ -344,7 +294,7 @@
       "then": [
         {
           "type": "causality:claim",
-          "value": "players"
+          "roster": "players"
         },
         {
           "type": "causality:chronicle",
@@ -365,20 +315,18 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "finished"
-            ]
+            "fact": "phase",
+            "value": "finished"
           },
           {
             "type": "causality:winner",
-            "value": "players"
+            "roster": "players"
           },
           {
             "type": "causality:not",
             "value": {
               "type": "causality:claimed",
-              "value": "players"
+              "roster": "players"
             }
           },
           {
@@ -400,10 +348,8 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "trained",
-            true
-          ]
+          "fact": "trained",
+          "value": true
         }
       ],
       "when": {
@@ -411,21 +357,17 @@
         "value": [
           {
             "type": "causality:member",
-            "value": "players"
+            "roster": "players"
           },
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:fact",
-            "value": [
-              "trained",
-              false
-            ]
+            "fact": "trained",
+            "value": false
           }
         ]
       }

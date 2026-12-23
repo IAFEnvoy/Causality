@@ -1,10 +1,11 @@
 package com.iafenvoy.causality.compat.sect;
 
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.SectSite;
-import com.iafenvoy.causality.WorldObject;
+import com.iafenvoy.causality.data.world.SectSite;
+import com.iafenvoy.causality.data.world.WorldObject;
 import com.iafenvoy.mxt.sect.api.*;
 import com.iafenvoy.mxt.sect.atlas.ContinentId;
+import com.iafenvoy.saturn.data.naming.LocalizedName;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -46,7 +47,7 @@ public final class SectPublisher {
             SectSiteId key = id(level, site);
             boolean ruin = holding.use() == SectSite.Use.RUIN;
             WorldObject holder = holding.lastHolder();
-            var name = holder.localizedName().filter(ignored -> !holder.parent().isEmpty());
+            Optional<LocalizedName> name = holder.localizedName().filter(ignored -> !holder.parent().isEmpty());
             long seed = level.getSeed();
             for (int i = 0; i < site.key().length(); i++)
                 seed = (seed ^ site.key().charAt(i)) * 0x100000001b3L;

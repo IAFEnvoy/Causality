@@ -1,8 +1,8 @@
 package com.iafenvoy.causality.command.server;
 
 import com.iafenvoy.causality.command.ServerCommandManager;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.ServerRuntime;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.ServerRuntime;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -15,7 +15,7 @@ import net.minecraft.server.permissions.Permissions;
 import java.util.List;
 
 import static com.iafenvoy.causality.command.ServerCommandManager.report;
-import static com.iafenvoy.causality.runtime.ServerRuntime.active;
+import static com.iafenvoy.causality.runtime.engine.ServerRuntime.active;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
@@ -26,7 +26,7 @@ public final class GraphCommand {
     public static void register(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(literal("export")
                 .requires(s -> s.permissions().hasPermission(Permissions.COMMANDS_ADMIN))
-                .executes(c -> ServerRuntime.INSTANCE.graphs().start(c.getSource())));
+                .executes(c -> ServerRuntime.graphs().start(c.getSource())));
         for (String command : List.of("signal", "explain")) {
             root.then(literal(command)
                     .requires(ServerCommandManager::admin)
@@ -47,7 +47,7 @@ public final class GraphCommand {
             String result = command.equals("signal")
                     ? ledger.fire(active(), origin, signal, actor)
                     : ledger.explain(active(), origin, signal, actor);
-            ServerRuntime.INSTANCE.synchronizeSites(ledger);
+            ServerRuntime.synchronizeSites(ledger);
             return report(source, result.isEmpty() ? "No applicable scope" : result);
         } catch (RuntimeException ex) {
             source.sendFailure(Component.literal(ex.toString()));

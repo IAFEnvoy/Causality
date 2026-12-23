@@ -14,10 +14,8 @@
       "then": [
         {
           "type": "causality:spawn",
-          "value": [
-            "example:realm",
-            12
-          ]
+          "object_type": "example:realm",
+          "count": 12
         },
         {
           "type": "causality:change_era",
@@ -36,23 +34,19 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "round",
-            1
-          ]
+          "fact": "round",
+          "amount": 1
         },
         {
           "type": "causality:roll",
-          "value": [
-            "draw",
-            "age",
-            "round",
-            100
-          ]
+          "fact": "draw",
+          "slot": "age",
+          "round": "round",
+          "bound": 100
         },
         {
           "type": "causality:emit",
-          "value": "example:choose"
+          "signal": "example:choose"
         }
       ]
     },
@@ -62,7 +56,7 @@
       "then": [
         {
           "type": "causality:emit",
-          "value": "example:war"
+          "signal": "example:war"
         }
       ],
       "level": "none",
@@ -71,17 +65,13 @@
         "value": [
           {
             "type": "causality:ge",
-            "value": [
-              "draw",
-              0
-            ]
+            "fact": "draw",
+            "amount": 0
           },
           {
             "type": "causality:lt",
-            "value": [
-              "draw",
-              32
-            ]
+            "fact": "draw",
+            "amount": 32
           }
         ]
       }
@@ -92,7 +82,7 @@
       "then": [
         {
           "type": "causality:emit",
-          "value": "example:treaty"
+          "signal": "example:treaty"
         }
       ],
       "level": "none",
@@ -101,17 +91,13 @@
         "value": [
           {
             "type": "causality:ge",
-            "value": [
-              "draw",
-              32
-            ]
+            "fact": "draw",
+            "amount": 32
           },
           {
             "type": "causality:lt",
-            "value": [
-              "draw",
-              53
-            ]
+            "fact": "draw",
+            "amount": 53
           }
         ]
       }
@@ -122,7 +108,7 @@
       "then": [
         {
           "type": "causality:emit",
-          "value": "example:split"
+          "signal": "example:split"
         }
       ],
       "level": "none",
@@ -131,17 +117,13 @@
         "value": [
           {
             "type": "causality:ge",
-            "value": [
-              "draw",
-              53
-            ]
+            "fact": "draw",
+            "amount": 53
           },
           {
             "type": "causality:lt",
-            "value": [
-              "draw",
-              75
-            ]
+            "fact": "draw",
+            "amount": 75
           }
         ]
       }
@@ -152,7 +134,7 @@
       "then": [
         {
           "type": "causality:emit",
-          "value": "example:disaster"
+          "signal": "example:disaster"
         }
       ],
       "level": "none",
@@ -161,17 +143,13 @@
         "value": [
           {
             "type": "causality:ge",
-            "value": [
-              "draw",
-              75
-            ]
+            "fact": "draw",
+            "amount": 75
           },
           {
             "type": "causality:lt",
-            "value": [
-              "draw",
-              88
-            ]
+            "fact": "draw",
+            "amount": 88
           }
         ]
       }
@@ -182,7 +160,7 @@
       "then": [
         {
           "type": "causality:emit",
-          "value": "example:rise"
+          "signal": "example:rise"
         }
       ],
       "level": "none",
@@ -191,17 +169,13 @@
         "value": [
           {
             "type": "causality:ge",
-            "value": [
-              "draw",
-              88
-            ]
+            "fact": "draw",
+            "amount": 88
           },
           {
             "type": "causality:lt",
-            "value": [
-              "draw",
-              100
-            ]
+            "fact": "draw",
+            "amount": 100
           }
         ]
       }
@@ -212,10 +186,8 @@
       "then": [
         {
           "type": "causality:spawn",
-          "value": [
-            "example:realm",
-            1
-          ]
+          "object_type": "example:realm",
+          "count": 1
         },
         {
           "type": "causality:chronicle",
@@ -224,7 +196,7 @@
       ],
       "when": {
         "type": "causality:capacity",
-        "value": "example:realm"
+        "object_type": "example:realm"
       }
     },
     {
@@ -233,11 +205,9 @@
       "then": [
         {
           "type": "causality:schedule",
-          "value": [
-            "news",
-            "10y",
-            "example:arrive"
-          ]
+          "key": "news",
+          "delay": "10y",
+          "signal": "example:arrive"
         }
       ]
     },

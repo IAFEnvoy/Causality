@@ -11,18 +11,14 @@
       "on": "causality:player_ready",
       "when": {
         "type": "causality:fact",
-        "value": [
-          "visited",
-          false
-        ]
+        "fact": "visited",
+        "value": false
       },
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "visited",
-            true
-          ]
+          "fact": "visited",
+          "value": true
         }
       ]
     }

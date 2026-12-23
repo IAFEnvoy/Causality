@@ -13,23 +13,19 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "round",
-            1
-          ]
+          "fact": "round",
+          "amount": 1
         },
         {
           "type": "causality:roll",
-          "value": [
-            "omen",
-            "mandate",
-            "round",
-            100
-          ]
+          "fact": "omen",
+          "slot": "mandate",
+          "round": "round",
+          "bound": 100
         },
         {
           "type": "causality:emit",
-          "value": "example:resolve"
+          "signal": "example:resolve"
         }
       ]
     },
@@ -38,10 +34,8 @@
       "on": "example:resolve",
       "when": {
         "type": "causality:ge",
-        "value": [
-          "omen",
-          65
-        ]
+        "fact": "omen",
+        "amount": 65
       },
       "then": [
         {
@@ -50,7 +44,7 @@
         },
         {
           "type": "causality:emit",
-          "value": "example:unify"
+          "signal": "example:unify"
         }
       ]
     },

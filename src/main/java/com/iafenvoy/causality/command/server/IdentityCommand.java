@@ -1,7 +1,7 @@
 package com.iafenvoy.causality.command.server;
 
 import com.iafenvoy.causality.registry.CausalityResourceKeys;
-import com.iafenvoy.causality.runtime.Ledger;
+import com.iafenvoy.causality.runtime.engine.Ledger;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.UUID;
 
 import static com.iafenvoy.causality.Causality.validate;
-import static com.iafenvoy.causality.runtime.ServerRuntime.active;
+import static com.iafenvoy.causality.runtime.engine.ServerRuntime.active;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 

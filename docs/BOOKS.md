@@ -21,7 +21,7 @@
 ```
 
 ```java
-import com.iafenvoy.causality.BookIndex;
+import com.iafenvoy.causality.data.history.BookIndex;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -68,4 +68,4 @@ book.set(BookIndex.TYPE.get(), index); // 等价于 index.apply(book)
 - `/causality book` 查书目、价格和借期。`/causality book buy [作者ID] [卷号]` 使用普通绿宝石；无匹配材料不扣款。
 - `/causality book borrow [作者ID] [卷号]` 交一本普通书换取限期阅读本；主手持借阅本执行 `/causality book return` 去掉索引和书名，恢复普通书，到期后也可归还。借期跟随物品，不绑定借阅人。
 - 服务端在右键时读取实际手持组件，仅发所选卷的公开纯文本；客户端用原版阅读屏幕展示。不发隐藏事实、规则、未选的故事分支或完整事件日志。
-- 同一存档的旧式公开记录首次读取时建立索引。已生成的原版成书保留原有正文，不转换。改过内容指纹的旧测试档仍须原包或显式迁移，请用新档验证新示例。
+- 公开记录在写入日志时同步建立索引。首次查阅按索引构建作者书架；不迁移旧格式账本。

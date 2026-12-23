@@ -8,7 +8,7 @@ import net.neoforged.fml.common.Mod;
 @Mod("causality_test")
 public final class FixtureMod {
     public FixtureMod(IEventBus bus) {
-        bus.addListener(com.iafenvoy.causalitytest.probe.WorldTests::register);
+        FixtureRuleTypes.register(bus);
         CausalityTests.register(bus);
     }
 }

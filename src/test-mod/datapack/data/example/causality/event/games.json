@@ -18,10 +18,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "red",
-            15
-          ]
+          "fact": "red",
+          "amount": 15
         }
       ]
     },
@@ -31,10 +29,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "blue",
-            15
-          ]
+          "fact": "blue",
+          "amount": 15
         }
       ]
     },
@@ -44,10 +40,8 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "ready"
-          ]
+          "fact": "phase",
+          "value": "ready"
         }
       ]
     },
@@ -57,26 +51,20 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "open"
-          ]
+          "fact": "phase",
+          "value": "open"
         },
         {
           "type": "causality:schedule",
-          "value": [
-            "deadline",
-            1200,
-            "example:finish"
-          ]
+          "key": "deadline",
+          "delay": 1200,
+          "signal": "example:finish"
         }
       ],
       "when": {
         "type": "causality:fact",
-        "value": [
-          "phase",
-          "ready"
-        ]
+        "fact": "phase",
+        "value": "ready"
       }
     },
     {
@@ -85,18 +73,14 @@
       "then": [
         {
           "type": "causality:schedule",
-          "value": [
-            "deadline",
-            2400,
-            "example:finish"
-          ]
+          "key": "deadline",
+          "delay": 2400,
+          "signal": "example:finish"
         },
         {
           "type": "causality:set",
-          "value": [
-            "delayed",
-            true
-          ]
+          "fact": "delayed",
+          "value": true
         }
       ],
       "when": {
@@ -104,19 +88,15 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:not",
             "value": {
               "type": "causality:fact",
-              "value": [
-                "delayed",
-                true
-              ]
+              "fact": "delayed",
+              "value": true
             }
           }
         ]
@@ -132,22 +112,18 @@
         },
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "cancelled"
-          ]
+          "fact": "phase",
+          "value": "cancelled"
         },
         {
           "type": "causality:emit",
-          "value": "example:closed"
+          "signal": "example:closed"
         }
       ],
       "when": {
         "type": "causality:fact",
-        "value": [
-          "phase",
-          "open"
-        ]
+        "fact": "phase",
+        "value": "open"
       }
     },
     {
@@ -156,56 +132,44 @@
       "then": [
         {
           "type": "causality:roll",
-          "value": [
-            "wind",
-            "red",
-            "round",
-            100
-          ]
+          "fact": "wind",
+          "slot": "red",
+          "round": "round",
+          "bound": 100
         },
         {
           "type": "causality:add_fact",
-          "value": [
-            "red",
-            "wind"
-          ]
+          "fact": "red",
+          "source": "wind"
         },
         {
           "type": "causality:roll",
-          "value": [
-            "wind",
-            "blue",
-            "round",
-            100
-          ]
+          "fact": "wind",
+          "slot": "blue",
+          "round": "round",
+          "bound": 100
         },
         {
           "type": "causality:add_fact",
-          "value": [
-            "blue",
-            "wind"
-          ]
+          "fact": "blue",
+          "source": "wind"
         },
         {
           "type": "causality:rank",
-          "value": [
-            "result",
-            [
-              "red",
-              "blue"
-            ]
+          "fact": "result",
+          "scores": [
+            "red",
+            "blue"
           ]
         },
         {
           "type": "causality:set",
-          "value": [
-            "phase",
-            "finished"
-          ]
+          "fact": "phase",
+          "value": "finished"
         },
         {
           "type": "causality:emit",
-          "value": "example:closed"
+          "signal": "example:closed"
         }
       ],
       "when": {
@@ -213,17 +177,13 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "open"
-            ]
+            "fact": "phase",
+            "value": "open"
           },
           {
             "type": "causality:ge",
-            "value": [
-              "round",
-              1
-            ]
+            "fact": "round",
+            "amount": 1
           }
         ]
       }
@@ -234,10 +194,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "round",
-            1
-          ]
+          "fact": "round",
+          "amount": 1
         }
       ],
       "when": {
@@ -245,17 +203,13 @@
         "value": [
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "cancelled"
-            ]
+            "fact": "phase",
+            "value": "cancelled"
           },
           {
             "type": "causality:fact",
-            "value": [
-              "phase",
-              "finished"
-            ]
+            "fact": "phase",
+            "value": "finished"
           }
         ]
       }

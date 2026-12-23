@@ -1,9 +1,9 @@
 package com.iafenvoy.causality.command.server;
 
-import com.iafenvoy.causality.CausalityTime;
-import com.iafenvoy.causality.WorldCalendar;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.ServerRuntime;
+import com.iafenvoy.causality.api.CausalityTime;
+import com.iafenvoy.causality.data.calendar.WorldCalendar;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.ServerRuntime;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -41,7 +41,7 @@ public final class TimeCommand {
             source.sendFailure(Component.translatable("causality.skip.idle"));
             return 0;
         }
-        ServerRuntime.INSTANCE.cancelProgress();
+        ServerRuntime.cancelProgress();
         source.sendSuccess(() -> Component.translatable("causality.skip.cancelled"), true);
         return 1;
     }

@@ -18,20 +18,16 @@
           },
           {
             "type": "causality:fact",
-            "value": [
-              "announced",
-              false
-            ]
+            "fact": "announced",
+            "value": false
           }
         ]
       },
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "announced",
-            true
-          ]
+          "fact": "announced",
+          "value": true
         },
         {
           "type": "causality:chronicle",

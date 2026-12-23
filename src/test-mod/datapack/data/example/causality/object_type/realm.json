@@ -5,12 +5,12 @@
     "power": 50
   },
   "growth": {
-    "wealth": [
-      "1y",
-      2,
-      4500,
-      "example:surplus"
-    ]
+    "wealth": {
+      "every": "1y",
+      "amount": 2,
+      "threshold": 4500,
+      "signal": "example:surplus"
+    }
   },
   "limit": 24,
   "regions": [

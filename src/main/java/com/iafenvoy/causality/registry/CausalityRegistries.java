@@ -1,31 +1,25 @@
 package com.iafenvoy.causality.registry;
 
-import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.RuleApi;
-import com.iafenvoy.causality.calendar.CalendarSystem;
-import com.iafenvoy.causality.calendar.FixedCalendar;
-import com.iafenvoy.causality.calendar.GregorianCalendar;
+import com.iafenvoy.causality.api.RuleApi;
+import com.iafenvoy.causality.data.calendar.CalendarSystem;
+import com.iafenvoy.causality.data.history.NameFallback;
+import com.iafenvoy.causality.data.simulation.RegionProvider;
 import com.mojang.serialization.MapCodec;
-import com.iafenvoy.causality.data.NameFallback;
-import com.iafenvoy.causality.data.RegionProvider;
-import com.mojang.serialization.Lifecycle;
-import net.minecraft.core.MappedRegistry;
 import net.minecraft.core.Registry;
-import net.minecraft.resources.Identifier;
+import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.registries.NewRegistryEvent;
-import net.neoforged.neoforge.registries.RegisterEvent;
+import net.neoforged.neoforge.registries.RegistryBuilder;
 
 @EventBusSubscriber
 public final class CausalityRegistries {
-    public static final Registry<MapCodec<? extends RuleApi.Condition>> CONDITION_TYPE = new MappedRegistry<>(CausalityResourceKeys.CONDITION_TYPE, Lifecycle.stable());
-    public static final Registry<MapCodec<? extends RuleApi.Effect>> EFFECT_TYPE = new MappedRegistry<>(CausalityResourceKeys.EFFECT_TYPE, Lifecycle.stable());
-    public static final Registry<MapCodec<? extends RuleApi.Selector>> SELECTOR_TYPE = new MappedRegistry<>(CausalityResourceKeys.SELECTOR_TYPE, Lifecycle.stable());
-    public static final Registry<MapCodec<? extends CalendarSystem>> CALENDAR_SYSTEM =
-            new MappedRegistry<>(CausalityResourceKeys.CALENDAR_SYSTEM, Lifecycle.stable());
-    public static final Registry<RegionProvider> REGION_PROVIDER = new MappedRegistry<>(CausalityResourceKeys.REGION_PROVIDER, Lifecycle.stable());
-    public static final Registry<NameFallback> NAME_FALLBACK = new MappedRegistry<>(CausalityResourceKeys.NAME_FALLBACK, Lifecycle.stable());
+    public static final Registry<MapCodec<? extends RuleApi.Condition>> CONDITION_TYPE = new RegistryBuilder<>(CausalityResourceKeys.CONDITION_TYPE).create();
+    public static final Registry<MapCodec<? extends RuleApi.Effect>> EFFECT_TYPE = new RegistryBuilder<>(CausalityResourceKeys.EFFECT_TYPE).create();
+    public static final Registry<MapCodec<? extends RuleApi.Selector>> SELECTOR_TYPE = new RegistryBuilder<>(CausalityResourceKeys.SELECTOR_TYPE).create();
+    public static final Registry<MapCodec<? extends CalendarSystem>> CALENDAR_SYSTEM = new RegistryBuilder<>(CausalityResourceKeys.CALENDAR_SYSTEM).create();
+    public static final Registry<RegionProvider> REGION_PROVIDER = new RegistryBuilder<>(CausalityResourceKeys.REGION_PROVIDER).create();
+    public static final Registry<NameFallback> NAME_FALLBACK = new RegistryBuilder<>(CausalityResourceKeys.NAME_FALLBACK).create();
 
     @SubscribeEvent
     public static void newRegistries(NewRegistryEvent event) {
@@ -37,22 +31,14 @@ public final class CausalityRegistries {
         event.register(NAME_FALLBACK);
     }
 
-    @SubscribeEvent
-    public static void register(RegisterEvent event) {
-        com.iafenvoy.causality.runtime.WorldRules.register(event);
-        com.iafenvoy.causality.runtime.Rules.register(event);
-        event.register(CausalityResourceKeys.CALENDAR_SYSTEM, entries -> {
-            entries.register(Causality.id("fixed"), FixedCalendar.CODEC);
-            entries.register(Causality.id("gregorian"), GregorianCalendar.CODEC);
-        });
-        event.register(CausalityResourceKeys.REGION_PROVIDER, entries -> {
-            entries.register(Causality.id("dimension"), RegionProvider.GRID);
-            entries.register(Causality.id("whole_dimension"), RegionProvider.WHOLE_DIMENSION);
-            entries.register(Identifier.parse("sect:atlas"), RegionProvider.ATLAS);
-        });
-        event.register(CausalityResourceKeys.NAME_FALLBACK, entries -> {
-            entries.register(Causality.id("profile_name"), NameFallback.PROFILE);
-            entries.register(Causality.id("anonymous"), NameFallback.ANONYMOUS);
-        });
+    public static void register(IEventBus bus) {
+        CausalityDataComponents.REGISTRY.register(bus);
+        CausalityConditionTypes.REGISTRY.register(bus);
+        CausalityEffectTypes.REGISTRY.register(bus);
+        CausalitySelectorTypes.REGISTRY.register(bus);
+        CausalityCalendarSystems.REGISTRY.register(bus);
+        CausalityRegionProviders.REGISTRY.register(bus);
+        CausalityRegionProviders.SECT_REGISTRY.register(bus);
+        CausalityNameFallbacks.REGISTRY.register(bus);
     }
 }

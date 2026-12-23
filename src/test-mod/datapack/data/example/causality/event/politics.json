@@ -18,17 +18,13 @@
         },
         {
           "type": "causality:stat_add",
-          "value": [
-            "power",
-            10
-          ]
+          "stat": "power",
+          "amount": 10
         },
         {
           "type": "causality:target_add",
-          "value": [
-            "power",
-            10
-          ]
+          "stat": "power",
+          "amount": 10
         },
         {
           "type": "causality:chronicle",
@@ -77,10 +73,8 @@
         },
         {
           "type": "causality:stat_add",
-          "value": [
-            "power",
-            10
-          ]
+          "stat": "power",
+          "amount": 10
         },
         {
           "type": "causality:retire",
@@ -108,11 +102,9 @@
           },
           {
             "type": "causality:stat",
-            "value": [
-              "power",
-              "ge",
-              40
-            ]
+            "stat": "power",
+            "comparison": "ge",
+            "amount": 40
           }
         ]
       }

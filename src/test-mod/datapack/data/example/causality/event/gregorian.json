@@ -12,10 +12,8 @@
       "then": [
         {
           "type": "causality:add",
-          "value": [
-            "months",
-            1
-          ]
+          "fact": "months",
+          "amount": 1
         }
       ]
     },
@@ -25,11 +23,9 @@
       "then": [
         {
           "type": "causality:schedule",
-          "value": [
-            "next",
-            "1mo",
-            "example:done"
-          ]
+          "key": "next",
+          "delay": "1mo",
+          "signal": "example:done"
         }
       ]
     },

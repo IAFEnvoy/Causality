@@ -1,8 +1,9 @@
 package com.iafenvoy.causality.command.server;
 
-import com.iafenvoy.causality.BookIndex;
-import com.iafenvoy.causality.runtime.Books;
-import com.iafenvoy.causality.runtime.Ledger;
+import com.iafenvoy.causality.data.history.BookIndex;
+import com.iafenvoy.causality.registry.CausalityDataComponents;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.history.Books;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -22,7 +23,7 @@ import java.util.StringJoiner;
 import java.util.TreeMap;
 
 import static com.iafenvoy.causality.command.ServerCommandManager.report;
-import static com.iafenvoy.causality.runtime.ServerRuntime.active;
+import static com.iafenvoy.causality.runtime.engine.ServerRuntime.active;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
@@ -57,9 +58,9 @@ public final class BookCommand {
 
     private static int returnBook(CommandContext<CommandSourceStack> c) throws CommandSyntaxException {
         ItemStack held = c.getSource().getPlayerOrException().getMainHandItem();
-        BookIndex index = held.get(BookIndex.TYPE.get());
+        BookIndex index = held.get(CausalityDataComponents.BOOK_INDEX.get());
         if (index == null || index.expires() == Long.MAX_VALUE || !held.is(Items.BOOK)) return 0;
-        held.remove(BookIndex.TYPE.get());
+        held.remove(CausalityDataComponents.BOOK_INDEX.get());
         held.remove(DataComponents.CUSTOM_NAME);
         return 1;
     }

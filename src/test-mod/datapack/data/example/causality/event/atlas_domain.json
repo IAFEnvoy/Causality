@@ -11,25 +11,19 @@
       "on": "causality:domain_active",
       "when": {
         "type": "causality:fact",
-        "value": [
-          "seen",
-          false
-        ]
+        "fact": "seen",
+        "value": false
       },
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "seen",
-            true
-          ]
+          "fact": "seen",
+          "value": true
         },
         {
           "type": "causality:spawn",
-          "value": [
-            "example:outpost",
-            1
-          ]
+          "object_type": "example:outpost",
+          "count": 1
         },
         {
           "type": "causality:chronicle",

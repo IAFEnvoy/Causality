@@ -1,6 +1,13 @@
 package com.iafenvoy.causality.command;
 
-import com.iafenvoy.causality.command.server.*;
+import com.iafenvoy.causality.command.server.BookCommand;
+import com.iafenvoy.causality.command.server.ChoiceCommand;
+import com.iafenvoy.causality.command.server.DiagnosticsCommand;
+import com.iafenvoy.causality.command.server.GeographyCommand;
+import com.iafenvoy.causality.command.server.GraphCommand;
+import com.iafenvoy.causality.command.server.IdentityCommand;
+import com.iafenvoy.causality.command.server.ObjectsCommand;
+import com.iafenvoy.causality.command.server.TimeCommand;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;

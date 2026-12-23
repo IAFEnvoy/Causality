@@ -1,34 +1,42 @@
 package com.iafenvoy.causalitytest.probe;
 
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.SectSite;
 import com.iafenvoy.causality.compat.sect.SectPublisher;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
+import com.iafenvoy.causality.data.world.SectSite;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
 import com.iafenvoy.mxt.sect.api.*;
-
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
 import java.util.*;
+import java.util.stream.StreamSupport;
 
 final class SiteChecks {
     static void verify(GameTestHelper test, Ledger ledger, Program plan) {
-        var server = test.getLevel().getServer();
-        var level =
-                java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
+        MinecraftServer server = test.getLevel().getServer();
+        ServerLevel level =
+                StreamSupport.stream(server.getAllLevels().spliterator(), false)
                         .filter(SectApi::supports)
                         .findFirst()
                         .orElseThrow();
-        var holdings = ledger.holdings(plan);
-        var ruin =
+        List<SectSite.Holding> holdings = ledger.holdings(plan);
+        SectSite.Holding ruin =
                 holdings.stream()
                         .filter(h -> h.use() == SectSite.Use.RUIN)
                         .findFirst()
                         .orElseThrow();
-        var id = SectPublisher.id(level, ruin.site());
+        SectSiteId id = SectPublisher.id(level, ruin.site());
         try {
             SectPublisher.publish(level, holdings);
-            var appearance = SectApi.siteAppearance(level, id);
+            SectSiteAppearance appearance = SectApi.siteAppearance(level, id);
             test.assertTrue(
                     SectApi.isAbandoned(level, id)
                             && appearance
@@ -38,17 +46,16 @@ final class SiteChecks {
                                     .equals("sect:abandoned"),
                     "missing ruin profile");
             // Test-only: request the actual predicted start, not an artificial template.
-            var root = id.start().startChunk();
-            var chunk =
+            ChunkPos root = id.start().startChunk();
+            ChunkAccess chunk =
                     level.getChunk(
                             root.x(),
                             root.z(),
-                            net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_STARTS,
+                            ChunkStatus.STRUCTURE_STARTS,
                             true);
-            var context =
-                    net.minecraft.world.level.levelgen.structure.pieces
-                            .StructurePieceSerializationContext.fromLevel(level);
-            var start =
+            StructurePieceSerializationContext context =
+                    StructurePieceSerializationContext.fromLevel(level);
+            StructureStart start =
                     chunk.getAllStarts().values().stream()
                             .filter(
                                     v ->
@@ -58,11 +65,11 @@ final class SiteChecks {
                             .findFirst()
                             .orElseThrow(
                                     () -> new AssertionError("No physical ruin lock at " + root));
-            var locked = start.createTag(context, root);
-            var branch = new Ledger(ledger.snapshot());
+            CompoundTag locked = start.createTag(context, root);
+            Ledger branch = new Ledger(ledger.snapshot());
             branch.fire(plan, Ledger.Origin.WORLD, "example:inherit", null);
             SectPublisher.publish(level, branch.holdings(plan));
-            var next =
+            SectSite.Holding next =
                     branch.holdings(plan).stream()
                             .filter(
                                     h ->
@@ -70,8 +77,8 @@ final class SiteChecks {
                                                     && h.use() == SectSite.Use.SUCCESSION)
                             .findFirst()
                             .orElseThrow();
-            var changed = SectPublisher.id(level, next.site());
-            var occupied = SectApi.siteAppearance(level, changed);
+            SectSiteId changed = SectPublisher.id(level, next.site());
+            SectSiteAppearance occupied = SectApi.siteAppearance(level, changed);
             test.assertTrue(
                     occupied.state() == SectSiteState.OCCUPIED
                             && occupied.displayName()

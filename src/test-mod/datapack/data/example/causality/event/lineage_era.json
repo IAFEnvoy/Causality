@@ -12,10 +12,8 @@
       "then": [
         {
           "type": "causality:set",
-          "value": [
-            "epoch",
-            true
-          ]
+          "fact": "epoch",
+          "value": true
         }
       ]
     }

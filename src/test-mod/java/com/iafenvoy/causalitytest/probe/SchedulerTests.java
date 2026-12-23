@@ -1,36 +1,37 @@
 package com.iafenvoy.causalitytest.probe;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.iafenvoy.causality.Causality;
-import com.iafenvoy.causality.registry.CausalityResourceKeys;
-import com.iafenvoy.causality.runtime.Frames;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
-
+import com.iafenvoy.causality.runtime.engine.Frames;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.server.MinecraftServer;
 
 import java.util.*;
 
 final class SchedulerTests {
     static void frames(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var profile =
+        MinecraftServer server = test.getLevel().getServer();
+        JsonObject profile =
                 TestProgram.profile(server.registryAccess());
         profile.getAsJsonArray("entries").add("example:spatial");
-        var event =
+        JsonObject event =
                 JsonParser.parseString(
                                 """
-                                {"scope":{"kind":"region"},"facts":{"visits":0},"rules":[{"id":"touch","on":"causality:region_active","then":[{"type":"causality:add","value":["visits",1]}]}]}
+                                {"scope":{"kind":"region"},"facts":{"visits":0},"rules":[{"id":"touch","on":"causality:region_active","then":[{"type":"causality:add","fact":"visits","amount":1}]}]}
                                 """)
                         .getAsJsonObject();
-        var plan = TestProgram.compile(profile, event);
-        var rows = new ArrayList<Ledger.Origin>();
+        Program plan = TestProgram.compile(profile, event);
+        ArrayList<Ledger.Origin> rows = new ArrayList<>();
         for (int i = -256; i < 256; i++)
             rows.add(new Ledger.Origin(null, "", "minecraft:overworld", i, 0));
-        var original = new Ledger();
-        try (var frames = new Frames()) {
+        Ledger original = new Ledger();
+        try (Frames frames = new Frames()) {
             frames.submit(original, plan, rows);
-            var restored = new Ledger(original.snapshot());
+            Ledger restored = new Ledger(original.snapshot());
             long deadline = System.nanoTime() + 2_000_000_000L;
             while (!frames.commit(restored, plan) && System.nanoTime() < deadline) Thread.yield();
             test.assertTrue(
@@ -44,18 +45,18 @@ final class SchedulerTests {
     }
 
     static void backlog(GameTestHelper test) {
-        var server = test.getLevel().getServer();
-        var profile =
+        MinecraftServer server = test.getLevel().getServer();
+        JsonObject profile =
                 TestProgram.profile(server.registryAccess());
         profile.getAsJsonArray("entries").add("example:batch");
-        var event =
+        JsonObject event =
                 JsonParser.parseString(
                                 """
-                                {"scope":{"kind":"local"},"facts":{"done":false},"rules":[{"id":"arm","on":"example:arm","then":[{"type":"causality:schedule","value":["job",1,"example:due"]}]},{"id":"far","on":"example:far","then":[{"type":"causality:schedule","value":["job",1000000,"example:due"]}]},{"id":"finish","on":"example:due","then":[{"type":"causality:set","value":["done",true]}]}]}
+                                {"scope":{"kind":"local"},"facts":{"done":false},"rules":[{"id":"arm","on":"example:arm","then":[{"type":"causality:schedule","key":"job","delay":1,"signal":"example:due"}]},{"id":"far","on":"example:far","then":[{"type":"causality:schedule","key":"job","delay":1000000,"signal":"example:due"}]},{"id":"finish","on":"example:due","then":[{"type":"causality:set","fact":"done","value":true}]}]}
                                 """)
                         .getAsJsonObject();
-        var plan = TestProgram.compile(profile, event);
-        var ledger = new Ledger();
+        Program plan = TestProgram.compile(profile, event);
+        Ledger ledger = new Ledger();
         int n = 0;
         for (int size : new int[] {100, 1000, 10000}) {
             while (n < size)
@@ -79,14 +80,14 @@ final class SchedulerTests {
                     timings[1980]);
             test.assertTrue(ledger.serial() == size && ledger.pending() == size, "idle work fired");
         }
-        var burst = new Ledger();
+        Ledger burst = new Ledger();
         for (int i = 0; i < 512; i++)
             burst.fire(
                     plan,
                     new Ledger.Origin(null, "", "minecraft:overworld", i, 0),
                     "example:arm",
                     null);
-        var control = new Ledger(burst.snapshot());
+        Ledger control = new Ledger(burst.snapshot());
         burst.tick(plan);
         int remaining = burst.pending();
         burst = new Ledger(burst.snapshot());
@@ -107,17 +108,17 @@ final class SchedulerTests {
     }
 
     static void regions(GameTestHelper test) {
-        var lookup = test.getLevel().getServer().registryAccess();
-        var profile = TestProgram.profile(lookup);
+        RegistryAccess.Frozen lookup = test.getLevel().getServer().registryAccess();
+        JsonObject profile = TestProgram.profile(lookup);
         profile.getAsJsonArray("entries").add("example:local");
-        var event =
+        JsonObject event =
                 JsonParser.parseString(
                                 """
-                                {"scope":{"kind":"region"},"facts":{"done":false},"rules":[{"id":"once","on":"example:touch","when":{"type":"causality:fact","value":["done",false]},"then":[{"type":"causality:set","value":["done",true]},{"type":"causality:schedule","value":["later",10000,"example:touch"]}]}]}
+                                {"scope":{"kind":"region"},"facts":{"done":false},"rules":[{"id":"once","on":"example:touch","when":{"type":"causality:fact","fact":"done","value":false},"then":[{"type":"causality:set","fact":"done","value":true},{"type":"causality:schedule","key":"later","delay":10000,"signal":"example:touch"}]}]}
                                 """)
                         .getAsJsonObject();
-        var p = TestProgram.compile(profile, event);
-        var ledger = new Ledger();
+        Program p = TestProgram.compile(profile, event);
+        Ledger ledger = new Ledger();
         for (int x : new int[] {-1, -32, 0, 31, 32})
             ledger.fire(
                     p,

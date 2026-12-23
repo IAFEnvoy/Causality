@@ -3,10 +3,11 @@ package com.iafenvoy.causalitytest.probe;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.iafenvoy.causality.EventInstance;
-import com.iafenvoy.causality.runtime.Ledger;
-import com.iafenvoy.causality.runtime.Program;
+import com.iafenvoy.causality.data.event.EventInstance;
+import com.iafenvoy.causality.runtime.engine.Ledger;
+import com.iafenvoy.causality.runtime.engine.Program;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 
 import java.util.List;
@@ -71,7 +72,7 @@ public final class InstanceTests {
                         participant("result", key, edition, "player:" + A, "winner"),
                         participant("result", key, edition, "player:" + B, "runner_up"),
                         instance("finish", key, edition));
-                JsonObject reward = JsonParser.parseString("{\"type\":\"causality:add\",\"value\":[\"rewards\",1]}").getAsJsonObject();
+                JsonObject reward = JsonParser.parseString("{\"type\":\"causality:add\",\"fact\":\"rewards\",\"amount\":1}").getAsJsonObject();
                 rule(rules, "claim_" + suffix, stage(key, edition, "unclaimed", true),
                         participant("claim", key, edition, "actor", null), reward);
                 rule(rules, "claim_raw_" + suffix, null, participant("claim", key, edition, "actor", null));
@@ -81,13 +82,13 @@ public final class InstanceTests {
                 participant("result", "$due", 0, "player:" + A, "winner"),
                 participant("result", "$due", 0, "player:" + B, "runner_up"),
                 instance("finish", "$due", 0));
-        rule(rules, "verify_rewards", JsonParser.parseString("{\"type\":\"causality:fact\",\"value\":[\"rewards\",6]}").getAsJsonObject(),
-                JsonParser.parseString("{\"type\":\"causality:add\",\"value\":[\"rewards\",0]}").getAsJsonObject());
+        rule(rules, "verify_rewards", JsonParser.parseString("{\"type\":\"causality:fact\",\"fact\":\"rewards\",\"value\":6}").getAsJsonObject(),
+                JsonParser.parseString("{\"type\":\"causality:add\",\"fact\":\"rewards\",\"amount\":0}").getAsJsonObject());
         return TestProgram.compile(profile, event);
     }
     private static Ledger fresh(Program plan) {
         Ledger ledger = new Ledger();
-        ledger.bind("fixture:instances", plan.version());
+        ledger.bind("fixture:instances", plan);
         ledger.bootstrap(plan, 42);
         return ledger;
     }
@@ -104,13 +105,13 @@ public final class InstanceTests {
         for (UUID actor : List.of(A, B)) fire(ledger, plan, "join_" + key + "_" + edition, actor);
     }
     private static void rejected(GameTestHelper h, Ledger ledger, Runnable action, String message) {
-        var before = ledger.snapshot();
+        CompoundTag before = ledger.snapshot();
         boolean rejected = false;
         try { action.run(); } catch (IllegalStateException expected) { rejected = true; }
         h.assertTrue(rejected && before.equals(ledger.snapshot()), message);
     }
     private static Ledger restore(GameTestHelper h, Ledger ledger) {
-        var saved = ledger.snapshot();
+        CompoundTag saved = ledger.snapshot();
         Ledger restored = new Ledger(saved);
         h.assertTrue(restored.snapshot().equals(saved) && restored.instances().equals(ledger.instances()), "restore changed instances/results/claims/reservations");
         return restored;
@@ -137,7 +138,7 @@ public final class InstanceTests {
         ledger = restore(h, ledger);
         Ledger restored = ledger;
         rejected(h, ledger, () -> fire(restored, plan, "claim_raw_north_1", A), "restore allowed duplicate claim");
-        var beforeDuplicate = ledger.snapshot();
+        CompoundTag beforeDuplicate = ledger.snapshot();
         fire(ledger, plan, "claim_north_1", A);
         h.assertTrue(beforeDuplicate.equals(ledger.snapshot()), "guarded duplicate granted reward");
         fire(ledger, plan, "claim_north_1", B);
@@ -150,7 +151,7 @@ public final class InstanceTests {
         h.assertTrue(ledger.instances().stream().filter(e -> e.series().equals(SERIES)).count() == 3, "edition index lost rows");
         for (String key : List.of("north", "south")) {
             for (long edition = 1; edition <= (key.equals("north") ? 2 : 1); edition++) {
-                var e = row(ledger, key, edition);
+                EventInstance e = row(ledger, key, edition);
                 h.assertTrue(e.results().get("player:" + A).equals("winner")
                         && e.results().get("player:" + B).equals("runner_up") && e.claims().size() == 2, "per-person per-edition settlement/claims");
             }
@@ -190,8 +191,8 @@ public final class InstanceTests {
         ledger = restore(h, ledger);
         advance(h, ledger, plan, reopenedDue);
         h.assertTrue(row(ledger, "north", 2).stage().equals("finished") && row(ledger, "south", 1).active(), "reopened edition timer crossed keys");
-        var northFirst = row(ledger, "north", 1);
-        var northSecond = row(ledger, "north", 2);
+        EventInstance northFirst = row(ledger, "north", 1);
+        EventInstance northSecond = row(ledger, "north", 2);
         ledger = restore(h, ledger);
         advance(h, ledger, plan, southDue);
         h.assertTrue(row(ledger, "south", 1).stage().equals("finished")
