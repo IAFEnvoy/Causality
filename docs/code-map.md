@@ -33,7 +33,7 @@
 - 跨注册表引用用 `RegistryFixedCodec.create(CausalityResourceKeys.EVENT)` 和 `Holder<T>`，只接受已注册的 ID，不接受内联定义。信号、选择、作者和章节等非注册表名称用 `Identifier.CODEC`。编解码含引用的定义时使用 `lookup.createSerializationContext(JsonOps.INSTANCE)`；不要在解码阶段提前调用 `Holder.value()`。
 - 未选中时间线中的注册表引用也必须存在。是否安装 Sect 仍在选用模拟方案时检查。存档历法在写入前展开词池，读取时无需重新查询词池，仍需安装提供该历法的模组。
 
-- `registry/CausalityDatapackRegistries` 给天衍各数据包注册表绑定相应定义的 `CODEC`，词池由 Saturn 提供。字段、默认值与范围由 `RecordCodecBuilder` 和 `DataCodecs` 描述；注册表直接保存定义对象。指纹取自 Codec 重新编码、对象键排序后的内容，不保存原始 JSON。`CalendarDefinition.CODEC` 通过 `reform.names` 引用 `Holder<NamePool>`，`WorldCalendar.BASE_CODEC` 在建档时将完整词池写入 NBT。两者共用 `WorldCalendar.Era` 和 `EraReform<T>`，动态改元记录另存。多态表达式在数据包解码时按注册表分派，编译时绑定运行环境。
+- `registry/CausalityDatapackRegistries` 给天衍各数据包注册表绑定相应定义的 `CODEC`，词池由 Saturn 提供。字段、默认值与范围由 `RecordCodecBuilder` 描述；注册表直接保存定义对象。指纹取自 Codec 重新编码、对象键排序后的内容，不保存原始 JSON。`CalendarDefinition.CODEC` 通过 `reform.names` 引用 `Holder<NamePool>`，`WorldCalendar.BASE_CODEC` 在建档时将完整词池写入 NBT。两者共用 `WorldCalendar.Era` 和 `EraReform<T>`，动态改元记录另存。多态表达式在数据包解码时按注册表分派，编译时绑定运行环境。
 - `runtime/engine/LedgerSnapshot` 是 SavedData 的持久化结构。`ObjectStore` 管理对象及版本索引，`JournalEntry` 编码单条事件。不要在每次存档时解压全部历史。
 - 冻结帧和改元使用有序列表。`JournalRecord` 区分前史章节和运行时事件；每 128 条压成一块，按序号定位，最多缓存四个解压块。未满块的记录放在 `tail`，史书索引放在 `publications`。
 - `src/test-mod` 的 `CodecTests` 验证分区账本及损坏日志拒绝、快照隔离、损坏预约、定义往返和非法字段。无需本机存档。

@@ -1,5 +1,6 @@
 package com.iafenvoy.causality.runtime.engine;
 
+import com.iafenvoy.causality.api.SkipSettlement;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -24,13 +25,23 @@ final class SkipBar {
         }
         long start = ledger.skipStart(), end = ledger.target(), now = ledger.time();
         float fraction = (float) (now - start) / (end - start);
+        SkipSettlement.State state = ledger.settlement();
+        if (!state.participants().isEmpty()) {
+            double sum = fraction;
+            for (long t : state.participants().values()) sum += (double) (t - start) / (end - start);
+            fraction = Math.min(0.999f, (float) (sum / (1 + state.participants().size())));
+        }
         WorldCalendar calendar = ledger.calendar();
-        MutableComponent name =
-                Component.translatable(
-                        "causality.skip.running",
-                        calendar.at(now).toString(),
-                        calendar.targetLabel(end),
-                        Math.min(99, (int) (100 * fraction)));
+        MutableComponent name = Component.translatable(
+                "causality.skip.running",
+                calendar.at(now).toString(),
+                calendar.targetLabel(end),
+                Math.min(99, (int) (100 * fraction)));
+        if (state.blocked().isPresent())
+            name = Component.translatable("causality.skip.blocked", state.blocked().get().toString());
+        else if (now == end)
+            name = Component.translatable("causality.skip.settling", (int) (100 * fraction),
+                    ledger.pendingSettlement().map(Object::toString).orElse(""));
         if (this.bar == null)
             this.bar = new ServerBossEvent(UUID.randomUUID(), name, BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
         this.linger = 0;

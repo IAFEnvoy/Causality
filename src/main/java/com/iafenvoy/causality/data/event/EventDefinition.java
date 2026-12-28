@@ -1,10 +1,10 @@
 package com.iafenvoy.causality.data.event;
 
 import com.iafenvoy.causality.api.RuleApi;
+import com.iafenvoy.causality.data.DefinitionFields;
 import com.iafenvoy.causality.data.event.selector.OneSelector;
 import com.iafenvoy.causality.data.event.selector.PairSelector;
 import com.iafenvoy.causality.data.event.selector.AllSelector;
-import com.iafenvoy.causality.data.DataCodecs;
 import com.iafenvoy.causality.data.world.ObjectDefinition;
 import com.iafenvoy.causality.registry.CausalityResourceKeys;
 import com.mojang.serialization.Codec;
@@ -44,7 +44,7 @@ public record EventDefinition(Scope scope, Map<String, FactValue> facts, List<Ru
                 Codec.STRING.fieldOf("id").forGetter(Rule::id),
                 Identifier.CODEC.optionalFieldOf("on").forGetter(Rule::on),
                 Codec.STRING.optionalFieldOf("changed").forGetter(Rule::changed),
-                DataCodecs.DURATION.optionalFieldOf("every").forGetter(Rule::every),
+                DefinitionFields.DURATION.optionalFieldOf("every").forGetter(Rule::every),
                 RuleApi.Condition.CODEC.optionalFieldOf("when").forGetter(Rule::when),
                 RuleApi.Effect.CODEC.listOf().fieldOf("then").forGetter(Rule::then),
                 Codec.STRING.optionalFieldOf("level", "normal").forGetter(Rule::level)

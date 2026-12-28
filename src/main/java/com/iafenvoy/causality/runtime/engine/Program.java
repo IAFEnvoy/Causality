@@ -8,7 +8,9 @@ import com.iafenvoy.causality.data.calendar.EraReform;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
 import com.iafenvoy.causality.data.event.EventDefinition;
 import com.iafenvoy.causality.data.event.effect.SucceedSectEffect;
-import com.iafenvoy.causality.data.event.selector.*;
+import com.iafenvoy.causality.data.event.selector.AllSelector;
+import com.iafenvoy.causality.data.event.selector.OneSelector;
+import com.iafenvoy.causality.data.event.selector.PairSelector;
 import com.iafenvoy.causality.data.history.Almanac;
 import com.iafenvoy.causality.data.history.HistoryDefinition;
 import com.iafenvoy.causality.data.simulation.Simulation;
@@ -31,20 +33,10 @@ import static com.iafenvoy.causality.data.DefinitionFields.local;
  * Compile once. Each rule closes over validated, scoped keys rather than raw JSON.
  */
 public record Program(ProfileDefinition.Identity identity, Map<String, Object> defaults,
-                      Map<String, List<Rule>> subscriptions,
-                      String version, Almanac history, Simulation simulation, Map<String, Trigger> triggers,
-                      Set<String> choices,
-                      boolean explicitCalendar, WorldCalendar calendar, List<CalendarInterval> periods,
-                      long historyTicks,
-                      ObjectCatalog catalog, Compatibility.Manifest manifest) {
-    record Rule(String id, String scope, String selection, RuleApi.Selector selector, String level,
-                Predicate<Turn> test,
-                List<Consumer<Turn>> effects) {
-    }
-
-    public record Result(Map<String, Object> facts, List<String> trace) {
-    }
-
+                      Map<String, List<Rule>> subscriptions, String version, Almanac history, Simulation simulation,
+                      Map<String, Trigger> triggers, Set<String> choices, boolean explicitCalendar,
+                      WorldCalendar calendar, List<CalendarInterval> periods, long historyTicks, ObjectCatalog catalog,
+                      Compatibility.Manifest manifest, Map<Identifier, Map<String, String>> inputs) {
     public Result evaluate(Map<String, Object> previous, String input) {
         HashMap<String, Object> facts = new HashMap<>(previous);
         Turn turn = new Turn(this, new Ledger.Origin(new UUID(0, 0), "", "minecraft:overworld", 0, 0), 0, 0, 0, facts::get, null);
@@ -64,13 +56,11 @@ public record Program(ProfileDefinition.Identity identity, Map<String, Object> d
         WorldCalendar calendar = profile.calendar().map(holder -> {
             CalendarDefinition definition = holder.value();
             inputs.add("calendar", CalendarDefinition.CODEC, definition);
-            definition.reform().map(EraReform::names).ifPresent(pool ->
-                    inputs.add("era_pool/" + pool.getRegisteredName(), NamePool.CODEC, pool.value()));
+            definition.reform().map(EraReform::names).ifPresent(pool -> inputs.add("era_pool/" + pool.getRegisteredName(), NamePool.CODEC, pool.value()));
             return definition.resolve();
         }).orElse(WorldCalendar.DEFAULT);
         ObjectCatalog catalog = ObjectCatalog.load(profile, inputs, calendar);
-        TreeSet<CalendarInterval> periods = new TreeSet<>(Comparator.comparingLong((CalendarInterval p) -> p.at(0, 1))
-                .thenComparing(CalendarInterval::signal));
+        Set<CalendarInterval> periods = new TreeSet<>(Comparator.comparingLong((CalendarInterval p) -> p.at(0, 1)).thenComparing(CalendarInterval::signal));
         ProfileDefinition.History h = profile.history();
         long historyTicks = h.simulation().map(sim -> calendar.before(sim.duration())).orElse(0L);
         if (historyTicks > 0 && !h.enabled())
@@ -97,13 +87,13 @@ public record Program(ProfileDefinition.Identity identity, Map<String, Object> d
                     throw new IllegalArgumentException("sect_type requires continuous history");
             }
         }
-        TreeMap<String, Trigger> triggers = new TreeMap<>();
+        Map<String, Trigger> triggers = new TreeMap<>();
         profile.triggers().forEach((key, trigger) -> {
             String signal = key.toString();
             if (triggers.put(signal, trigger) != null)
                 throw new IllegalArgumentException("Duplicate trigger " + signal);
         });
-        TreeSet<String> choices = new TreeSet<>();
+        Set<String> choices = new TreeSet<>();
         for (Identifier choice : profile.choices()) {
             String signal = choice.toString();
             if (signal.startsWith("causality:"))
@@ -143,7 +133,7 @@ public record Program(ProfileDefinition.Identity identity, Map<String, Object> d
                     String level = r.level();
                     if (!Set.of("none", "summary", "normal", "major", "legendary").contains(level))
                         throw new IllegalArgumentException("Unknown record level");
-                    ArrayList<Consumer<Turn>> effects = new ArrayList<>();
+                    List<Consumer<Turn>> effects = new ArrayList<>();
                     for (RuleApi.Effect effect : r.then()) {
                         if (effect instanceof SucceedSectEffect && !kind.equals(simulation.sectType()))
                             throw new IllegalArgumentException("succeed_sect requires the configured sect_type");
@@ -164,18 +154,16 @@ public record Program(ProfileDefinition.Identity identity, Map<String, Object> d
                         on = period.signal();
                     } else
                         on = r.on().map(Identifier::toString).orElseGet(() -> "@" + compiler.key(r.changed().orElseThrow()));
-                    index.computeIfAbsent(on, k -> new ArrayList<>())
-                            .add(new Rule(key, kind, selection, selector, level, test, List.copyOf(effects)));
+                    index.computeIfAbsent(on, k -> new ArrayList<>()).add(new Rule(key, kind, selection, selector, level, test, List.copyOf(effects)));
                 }
             } catch (RuntimeException ex) {
                 throw new IllegalArgumentException("Event " + at + ": " + ex.getMessage(), ex);
             }
         }
         for (ObjectCatalog.Type type : catalog.types().values())
-            for (ObjectCatalog.Growth growth : type.growth().values()) {
+            for (ObjectCatalog.Growth growth : type.growth().values())
                 if (growth.signal() != null && !index.containsKey(growth.signal()))
                     throw new IllegalArgumentException("Unbound threshold signal " + growth.signal());
-            }
         index.replaceAll((k, v) -> v.stream().sorted(Comparator.comparing(Rule::id)).toList());
         for (String signal : choices)
             if (!index.containsKey(signal))
@@ -183,9 +171,22 @@ public record Program(ProfileDefinition.Identity identity, Map<String, Object> d
         for (String signal : triggers.keySet())
             if (!index.containsKey(signal))
                 throw new IllegalArgumentException("Unbound trigger " + signal);
-        return new Program(profile.identity(), Map.copyOf(defaults), Map.copyOf(index),
-                inputs.version(), history, simulation, Collections.unmodifiableMap(triggers), Collections.unmodifiableSet(choices),
-                profile.calendar().isPresent(), calendar, List.copyOf(periods), historyTicks, catalog, inputs.manifest(defaults, index.keySet()));
+        profile.inputs().forEach((id, schema) -> {
+            if (id.getNamespace().equals("causality") || !index.containsKey(id.toString()))
+                throw new IllegalArgumentException("Invalid external signal " + id);
+            schema.forEach((key, type) -> {
+                local(key);
+                if (!Set.of("string", "boolean", "long", "int").contains(type))
+                    throw new IllegalArgumentException("Unknown input type " + type);
+            });
+        });
+        return new Program(profile.identity(), Map.copyOf(defaults), Map.copyOf(index), inputs.version(), history, simulation, Collections.unmodifiableMap(triggers), Collections.unmodifiableSet(choices), profile.calendar().isPresent(), calendar, List.copyOf(periods), historyTicks, catalog, inputs.manifest(defaults, index.keySet()), Map.copyOf(profile.inputs()));
     }
 
+    record Rule(String id, String scope, String selection, RuleApi.Selector selector, String level,
+                Predicate<Turn> test, List<Consumer<Turn>> effects) {
+    }
+
+    public record Result(Map<String, Object> facts, List<String> trace) {
+    }
 }

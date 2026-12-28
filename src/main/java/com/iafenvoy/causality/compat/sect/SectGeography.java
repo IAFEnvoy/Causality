@@ -43,8 +43,7 @@ public final class SectGeography {
             if (loc.domain().isEmpty())
                 return CompletableFuture.completedFuture(Optional.of(new Geography(cid, "", continent, "", theme, loc.zone())));
             DomainId domain = loc.domain().get();
-            return SectApi.domainName(level, domain)
-                    .thenApply(name -> Optional.of(new Geography(cid, cid + "/" + domain.index(), continent, name.orElseThrow().localized(language), theme, loc.zone())));
+            return SectApi.domainName(level, domain).thenApply(name -> Optional.of(new Geography(cid, cid + "/" + domain.index(), continent, name.orElseThrow().localized(language), theme, loc.zone())));
         }, server);
     }
 

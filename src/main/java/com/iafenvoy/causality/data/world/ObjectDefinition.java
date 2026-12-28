@@ -1,6 +1,6 @@
 package com.iafenvoy.causality.data.world;
 
-import com.iafenvoy.causality.data.DataCodecs;
+import com.iafenvoy.causality.data.DefinitionFields;
 import com.iafenvoy.saturn.data.naming.NamePool;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -24,7 +24,7 @@ public record ObjectDefinition(Holder<NamePool> names, Map<String, Integer> fact
 
     public record GrowthRule(String every, int amount, Optional<Integer> threshold, Optional<Identifier> signal) {
         public static final Codec<GrowthRule> CODEC = RecordCodecBuilder.<GrowthRule>create(i -> i.group(
-                DataCodecs.DURATION.fieldOf("every").forGetter(GrowthRule::every),
+                DefinitionFields.DURATION.fieldOf("every").forGetter(GrowthRule::every),
                 Codec.INT.fieldOf("amount").forGetter(GrowthRule::amount),
                 Codec.INT.optionalFieldOf("threshold").forGetter(GrowthRule::threshold),
                 Identifier.CODEC.optionalFieldOf("signal").forGetter(GrowthRule::signal)

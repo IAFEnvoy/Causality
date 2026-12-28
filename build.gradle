@@ -127,7 +127,7 @@ dependencies {
         localRuntime jars
     }
     implementation 'curse.maven:jupiter-1072905:8621734'
-    implementation 'curse.maven:saturn-lib-1767455:10542352'
+    implementation 'curse.maven:saturn-lib-1767455:10624998'
 
     if (withoutSect) compileOnly "curse.maven:sect-1839146:10542943"
     else implementation "curse.maven:sect-1839146:10542943"
@@ -189,6 +189,7 @@ def standalone = tasks.register('standaloneTest') {
 [
     spatialScheduleTest: 'com.iafenvoy.causality.runtime.simulation.SpatialScheduleTest',
     eventStoreTest: 'com.iafenvoy.causality.runtime.engine.EventStoreTests',
+    regionalApiTest: 'com.iafenvoy.causality.api.RegionalApiTest',
     regionalHistoryTest: 'com.iafenvoy.causalitytest.RegionalHistoryStandaloneTest'
 ].each { taskName, entry ->
     def runner = tasks.register(taskName, JavaExec) {

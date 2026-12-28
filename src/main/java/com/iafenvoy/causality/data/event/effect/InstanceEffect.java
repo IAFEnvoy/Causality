@@ -1,6 +1,6 @@
 package com.iafenvoy.causality.data.event.effect;
 
-import com.iafenvoy.causality.data.DataCodecs;
+import com.iafenvoy.causality.data.DefinitionFields;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -17,7 +17,7 @@ public record InstanceEffect(Identifier series, String action, String stage, Opt
             Codec.STRING.fieldOf("action").forGetter(InstanceEffect::action),
             Codec.string(1, 64).optionalFieldOf("stage", "open").forGetter(InstanceEffect::stage),
             Codec.STRING.optionalFieldOf("host").forGetter(InstanceEffect::host),
-            DataCodecs.DURATION.optionalFieldOf("delay").forGetter(InstanceEffect::delay),
+            DefinitionFields.DURATION.optionalFieldOf("delay").forGetter(InstanceEffect::delay),
             Identifier.CODEC.optionalFieldOf("on_due").forGetter(InstanceEffect::onDue),
             Codec.STRING.optionalFieldOf("key", "").forGetter(InstanceEffect::key),
             Codec.LONG.optionalFieldOf("edition", 0L).forGetter(InstanceEffect::edition),

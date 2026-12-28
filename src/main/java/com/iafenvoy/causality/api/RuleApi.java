@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -38,6 +39,17 @@ public final class RuleApi {
         String owner();
 
         Object fact(String local);
+
+        /**
+         * Transaction-local external parameters, never writes to world facts.
+         */
+        default Map<String, Object> inputs() {
+            return Map.of();
+        }
+
+        default String actorId() {
+            return "";
+        }
     }
 
     public interface Write extends Read {
@@ -47,7 +59,7 @@ public final class RuleApi {
     }
 
     public interface Condition extends Validated {
-        Codec<Condition> CODEC = Codec.lazyInitialized(() -> CausalityRegistries.CONDITION_TYPE.byNameCodec().dispatch("type", Condition::codec, Function.identity()));
+        Codec<Condition> CODEC = CausalityRegistries.CONDITION_TYPE.byNameCodec().dispatch("type", Condition::codec, Function.identity());
 
         MapCodec<? extends Condition> codec();
 
@@ -55,7 +67,7 @@ public final class RuleApi {
     }
 
     public interface Effect extends Validated {
-        Codec<Effect> CODEC = Codec.lazyInitialized(() -> CausalityRegistries.EFFECT_TYPE.byNameCodec().dispatch("type", Effect::codec, Function.identity()));
+        Codec<Effect> CODEC = CausalityRegistries.EFFECT_TYPE.byNameCodec().dispatch("type", Effect::codec, Function.identity());
 
         MapCodec<? extends Effect> codec();
 
@@ -63,7 +75,7 @@ public final class RuleApi {
     }
 
     public interface Selector extends Validated {
-        Codec<Selector> CODEC = Codec.lazyInitialized(() -> CausalityRegistries.SELECTOR_TYPE.byNameCodec().dispatch("type", Selector::codec, Function.identity()));
+        Codec<Selector> CODEC = CausalityRegistries.SELECTOR_TYPE.byNameCodec().dispatch("type", Selector::codec, Function.identity());
 
         MapCodec<? extends Selector> codec();
 

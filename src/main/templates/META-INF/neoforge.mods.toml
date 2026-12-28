@@ -1,18 +1,11 @@
-
 license="${mod_license}"
 
 [[mods]] #mandatory
-
 modId="${mod_id}" #mandatory
-
 version="${mod_version}" #mandatory
-
-displayName="${mod_name} (天衍)" #mandatory
-
+displayName="${mod_name}" #mandatory
 logoFile="logo.png"
-
 authors="IAFEnvoy"
-
 description='''
 Datapack-driven causal events and world history.
 '''
@@ -24,36 +17,36 @@ config="${mod_id}.mixins.json"
 #file="META-INF/accesstransformer.cfg"
 
 [[dependencies.${mod_id}]] #optional
-    modId="neoforge" #mandatory
-    type="required" #mandatory
-    versionRange="[${neo_version},)" #mandatory
-    ordering="NONE"
-    side="BOTH"
+modId="neoforge" #mandatory
+type="required" #mandatory
+versionRange="[${neo_version},)" #mandatory
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="minecraft"
-    type="required"
-    versionRange="${minecraft_version_range}"
-    ordering="NONE"
-    side="BOTH"
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="jupiter"
-    type="required"
-    versionRange="[2.4.3,)"
-    ordering="AFTER"
-    side="BOTH"
+modId="jupiter"
+type="required"
+versionRange="[2.4.3,)"
+ordering="AFTER"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="saturn"
-    type="required"
-    versionRange="[1.6.1,)"
-    ordering="AFTER"
-    side="BOTH"
+modId="saturn"
+type="required"
+versionRange="[1.6.1,)"
+ordering="AFTER"
+side="BOTH"
 
 [[dependencies.${mod_id}]]
-    modId="sect"
-    type="optional"
-    versionRange="[1.1,)"
-    ordering="AFTER"
-    side="BOTH"
+modId="sect"
+type="optional"
+versionRange="[1.1,)"
+ordering="AFTER"
+side="BOTH"

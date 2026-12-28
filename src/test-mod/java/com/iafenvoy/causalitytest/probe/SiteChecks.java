@@ -20,6 +20,49 @@ import java.util.*;
 import java.util.stream.StreamSupport;
 
 final class SiteChecks {
+    private static void verifyMigration(GameTestHelper test, Ledger ledger, Program plan, List<SectSite.Holding> holdings,
+                                        com.iafenvoy.causality.api.SectResidences.Residence vacant, long tick) {
+        Ledger branch = new Ledger(ledger.snapshot());
+        var live = holdings.stream().filter(h -> h.lastHolder().alive()).findFirst().orElseThrow();
+        String sect = live.lastHolder().id();
+        var source = branch.residences(tick).orElseThrow().forSect(sect).orElseThrow();
+        Ledger geo = new Ledger(ledger.snapshot());
+        SectSite original = live.site();
+        var o = original.origin();
+        var calibrated = new SectSite(original.key(), original.name(), original.tier(), true,
+                new Ledger.Origin(null, "", o.dimension(), o.x(), o.z(), o.geography(), o.blockX() + 4, o.blockZ()));
+        long revision = geo.geographyRevision();
+        geo.survey(plan, List.of(calibrated, calibrated));
+        geo = new Ledger(geo.snapshot());
+        var fix = geo.geographyChanges(revision, 1).entries().getFirst();
+        var corrected = geo.residences(tick).orElseThrow().forSect(sect).orElseThrow();
+        test.assertTrue(geo.geographyRevision() == revision + 1 && fix.before().blockX() == o.blockX()
+                && corrected.blockX() == o.blockX() + 4 && corrected.version() == source.version()
+                && ledger.geographyChanges(revision + 1, 1).gap(), "geography correction");
+        long before = branch.residenceChanges(Long.MIN_VALUE, tick, 0, 1).highWater();
+        var lives = branch.objectChanges(0, 1);
+        test.assertTrue(lives.nextCursor() == 1 && lives.highWater() > 1
+                && branch.objectChanges(lives.highWater() + 1, 1).gap(), "life cursor");
+        var receipt = branch.relocate(plan, sect, vacant.key(), source.version(), vacant.version());
+        test.assertTrue(receipt.receipt().isPresent(), "move " + receipt);
+        test.assertTrue(branch.relocate(plan, sect, vacant.key(), source.version(), vacant.version()).receipt().isEmpty(),
+                "duplicate move");
+        Ledger saved = new Ledger(branch.snapshot());
+        var first = saved.residenceChanges(tick, tick, before, 1);
+        var second = saved.residenceChanges(tick, tick, first.nextCursor(), 1);
+        var out = first.entries().getFirst();
+        var in = second.entries().getFirst();
+        test.assertTrue(!out.arrived() && in.arrived() && out.eventId() == in.eventId()
+                && out.site().equals(source.key()) && in.site().equals(vacant.key())
+                && ledger.residenceChanges(tick, tick, second.nextCursor(), 1).gap(), "move pagination");
+        var now = saved.residences(tick).orElseThrow();
+        test.assertTrue(now.site(source.key()).orElseThrow().occupant().isEmpty()
+                && now.forSect(sect).orElseThrow().key().equals(vacant.key())
+                && saved.residenceHistory(sect).getFirst().toEvent().orElseThrow() == in.eventId()
+                && saved.residenceHistory(sect).equals(branch.residenceHistory(sect))
+                && saved.objectChanges(0, 1).equals(lives), "move restore");
+    }
+
     static void verify(GameTestHelper test, Ledger ledger, Program plan) {
         MinecraftServer server = test.getLevel().getServer();
         ServerLevel level =
@@ -33,6 +76,21 @@ final class SiteChecks {
                         .filter(h -> h.use() == SectSite.Use.RUIN)
                         .findFirst()
                         .orElseThrow();
+        long tick = ledger.session().settledThrough();
+        var snapshot = ledger.residences(tick).orElseThrow();
+        var vacant = snapshot.forSect(ruin.lastHolder().id()).orElseThrow();
+        test.assertTrue(vacant.occupant().isEmpty() && vacant.effectiveTick() == ruin.lastHolder().death(),
+                "incorrect vacancy date");
+        test.assertTrue(ledger.residences(tick + 1).isEmpty(), "unsettled occupancy exposed");
+        var restored = new Ledger(ledger.snapshot()).residences(tick).orElseThrow();
+        for (var holding : holdings) {
+            var entry = snapshot.site(holding.site().key()).orElseThrow();
+            test.assertTrue(entry.equals(restored.forSect(holding.lastHolder().id()).orElseThrow()),
+                    "residence changed on restore");
+            test.assertTrue(entry.occupant().equals(Optional.of(holding.lastHolder().id())
+                    .filter(ignored -> holding.lastHolder().alive())), "wrong occupant");
+        }
+        verifyMigration(test, ledger, plan, holdings, vacant, tick);
         SectSiteId id = SectPublisher.id(level, ruin.site());
         try {
             SectPublisher.publish(level, holdings);

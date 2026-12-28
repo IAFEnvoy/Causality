@@ -47,7 +47,7 @@ public final class SectPublisher {
             SectSiteId key = id(level, site);
             boolean ruin = holding.use() == SectSite.Use.RUIN;
             WorldObject holder = holding.lastHolder();
-            Optional<LocalizedName> name = holder.localizedName().filter(ignored -> !holder.parent().isEmpty());
+            Optional<LocalizedName> name = holder.localizedName().filter(ignored -> !ruin && (!holder.parent().isEmpty() || !holder.name().equals(site.name())));
             long seed = level.getSeed();
             for (int i = 0; i < site.key().length(); i++)
                 seed = (seed ^ site.key().charAt(i)) * 0x100000001b3L;

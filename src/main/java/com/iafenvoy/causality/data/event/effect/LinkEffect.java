@@ -1,6 +1,6 @@
 package com.iafenvoy.causality.data.event.effect;
 
-import com.iafenvoy.causality.data.DataCodecs;
+import com.iafenvoy.causality.data.DefinitionFields;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -16,7 +16,7 @@ public record LinkEffect(Identifier kind, String from, String to, boolean mutual
             Codec.STRING.optionalFieldOf("to", "target").forGetter(LinkEffect::to),
             Codec.BOOL.optionalFieldOf("mutual", false).forGetter(LinkEffect::mutual),
             Codec.INT.optionalFieldOf("strength", 1).forGetter(LinkEffect::strength),
-            DataCodecs.DURATION.optionalFieldOf("duration").forGetter(LinkEffect::duration),
+            DefinitionFields.DURATION.optionalFieldOf("duration").forGetter(LinkEffect::duration),
             Codec.BOOL.optionalFieldOf("remove", false).forGetter(LinkEffect::remove)
     ).apply(i, LinkEffect::new));
 

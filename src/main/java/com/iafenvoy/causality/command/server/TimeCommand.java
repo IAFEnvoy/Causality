@@ -41,8 +41,12 @@ public final class TimeCommand {
             source.sendFailure(Component.translatable("causality.skip.idle"));
             return 0;
         }
-        ServerRuntime.cancelProgress();
-        source.sendSuccess(() -> Component.translatable("causality.skip.cancelled"), true);
+        if (CausalityTime.skipping()) {
+            source.sendSuccess(() -> Component.translatable("causality.skip.draining"), true);
+        } else {
+            ServerRuntime.cancelProgress();
+            source.sendSuccess(() -> Component.translatable("causality.skip.cancelled"), true);
+        }
         return 1;
     }
 

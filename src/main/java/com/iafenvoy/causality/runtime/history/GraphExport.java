@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonWriter;
 import com.iafenvoy.causality.Causality;
+import com.iafenvoy.causality.api.ScopedHistory;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
 import com.iafenvoy.causality.data.world.Geography;
 import com.iafenvoy.causality.runtime.engine.Ledger;
@@ -47,6 +48,7 @@ public final class GraphExport implements AutoCloseable {
         }
         MinecraftServer server = ServerRuntime.server();
         CompoundTag snapshot = Ledger.get().exportCopy();
+        List<ScopedHistory.Entry> scoped = ScopedHistory.of(server).graphEntries();
         Path root = server.getServerDirectory().resolve("causality-exports");
         String world = server.getWorldData().getLevelName();
         if (this.writer == null)
@@ -54,7 +56,7 @@ public final class GraphExport implements AutoCloseable {
         source.sendSuccess(() -> Component.translatable(PREFIX + "started"), false);
         this.running = this.writer.submit(() -> {
             try {
-                Path path = write(snapshot, world, root).toAbsolutePath().normalize();
+                Path path = write(snapshot, world, root, scoped).toAbsolutePath().normalize();
                 Causality.LOGGER.info("Event graph: {}", path);
                 server.execute(() -> source.sendSuccess(() -> Component.translatable(PREFIX + "done", path.toString()), false));
             } catch (Exception ex) {
@@ -73,12 +75,16 @@ public final class GraphExport implements AutoCloseable {
     }
 
     public static Path write(CompoundTag snapshot, String world, Path root) throws IOException {
+        return write(snapshot, world, root, List.of());
+    }
+
+    public static Path write(CompoundTag snapshot, String world, Path root, List<ScopedHistory.Entry> scoped) throws IOException {
         Files.createDirectories(root);
         String stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now());
         Path temp = Files.createTempFile(root, ".events-", ".part");
         try {
             try (JsonWriter out = new JsonWriter(Files.newBufferedWriter(temp))) {
-                encode(out, snapshot, world);
+                encode(out, snapshot, world, scoped);
             }
             ensureViewer(root);
             String base = "events-" + stamp;
@@ -123,27 +129,20 @@ public final class GraphExport implements AutoCloseable {
         }
     }
 
-    private static void encode(JsonWriter out, CompoundTag data, String world) throws IOException {
+    private static void encode(JsonWriter out, CompoundTag data, String world, List<ScopedHistory.Entry> scoped) throws IOException {
         WorldCalendar calendar = Ledger.storedCalendar(data);
-        Journal journal = Journal.CODEC.parse(NbtOps.INSTANCE, data.getCompoundOrEmpty("journal"))
-                .getOrThrow(message -> new IOException("Missing event or invalid journal: " + message));
+        Journal journal = Journal.CODEC.parse(NbtOps.INSTANCE, data.getCompoundOrEmpty("journal")).getOrThrow(message -> new IOException("Missing event or invalid journal: " + message));
         long end = journal.size();
         CompoundTag binding = data.getCompoundOrEmpty("binding");
         CompoundTag objects = data.getCompoundOrEmpty("objects");
         Evidence evidence = new Evidence(data, end);
         out.beginObject()
-                .name("format")
-                .value("causality:graph/1")
-                .name("world")
-                .value(world)
-                .name("profile")
-                .value(binding.getStringOr("profile", "-"))
-                .name("version")
-                .value(binding.getStringOr("version", ""))
-                .name("date")
-                .value(calendar.at(data.getLongOr("clock", 0)).toString())
-                .name("tick")
-                .value(data.getLongOr("clock", 0))
+                .name("format").value("causality:graph/1")
+                .name("world").value(world)
+                .name("profile").value(binding.getStringOr("profile", "-"))
+                .name("version").value(binding.getStringOr("version", ""))
+                .name("date").value(calendar.at(data.getLongOr("clock", 0)).toString())
+                .name("tick").value(data.getLongOr("clock", 0))
                 .name("names").beginObject();
         for (String id : new TreeSet<>(objects.keySet())) {
             CompoundTag generated = objects.getCompoundOrEmpty(id).getCompoundOrEmpty("generated");
@@ -166,8 +165,7 @@ public final class GraphExport implements AutoCloseable {
                     links(out, 0, Map.of(), "trigger");
                 }
                 case JournalEntry event -> {
-                    out.name("rule").value(event.rule()).name("signal").value(event.signal())
-                            .name("owner").value(event.owner()).name("effects").value(event.effects());
+                    out.name("rule").value(event.rule()).name("signal").value(event.signal()).name("owner").value(event.owner()).name("effects").value(event.effects());
                     if (event.actor().isPresent()) out.name("actor").value(event.actor().get().toString());
                     if (event.credit().isPresent()) out.name("credit").value(event.credit().get());
                     if (event.title().isPresent()) out.name("title").value(event.title().get());
@@ -180,7 +178,8 @@ public final class GraphExport implements AutoCloseable {
                     }
                     if (!event.variants().isEmpty()) {
                         out.name("variants").beginObject();
-                        for (String code : new TreeSet<>(event.variants().keySet())) strings(out, code, event.variants().get(code));
+                        for (String code : new TreeSet<>(event.variants().keySet()))
+                            strings(out, code, event.variants().get(code));
                         out.endObject();
                     }
                     if (event.objects().isPresent()) {
@@ -198,6 +197,33 @@ public final class GraphExport implements AutoCloseable {
             out.name("provenance");
             JSON.toJson(evidence.events.getOrDefault(Long.toString(id), new JsonArray()), out);
             out.endObject();
+        }
+        // A separate ID space keeps journal serials and cursors intact.
+        Map<String, String> ids = new HashMap<>();
+        for (ScopedHistory.Entry row : scoped) {
+            Map<String, String> fields = row.facts();
+            String id = "S" + (ids.size() + 1);
+            out.beginObject().name("id").value(id).name("kind").value("event")
+                    .name("rule").value(row.kind().toString()).name("signal").value(row.kind().toString())
+                    .name("tick").value(row.occurred()).name("recorded").value(row.recorded())
+                    .name("date").value(calendar.at(row.occurred()).toString())
+                    .name("title").value(fields.get("graph.title"));
+            for (String field : List.of("effects", "owner", "participants", "continent", "domain", "continentName", "domainName"))
+                if (fields.containsKey("graph." + field)) out.name(field).value(fields.get("graph." + field));
+            out.name("incoming").beginArray();
+            String parent = ids.get(fields.get("graph.parent"));
+            if (parent != null) {
+                out.beginObject().name("from").value(parent).name("type").value("trigger").endObject();
+                JsonObject edge = new JsonObject();
+                edge.addProperty("from", parent);
+                edge.addProperty("to", id);
+                edge.addProperty("type", "trigger");
+                edge.addProperty("action", "scoped");
+                edge.addProperty("key", row.kind().toString());
+                evidence.edges.add(edge);
+            }
+            out.endArray().name("provenance").beginArray().endArray().endObject();
+            ids.put(row.request(), id);
         }
         CompoundTag jobs = data.getCompoundOrEmpty("jobs");
         int index = 0;
@@ -366,19 +392,14 @@ public final class GraphExport implements AutoCloseable {
         out.name("incoming").beginArray();
         if (parent > 0)
             out.beginObject()
-                    .name("from")
-                    .value(Long.toString(parent))
-                    .name("type")
-                    .value(type)
+                    .name("from").value(Long.toString(parent))
+                    .name("type").value(type)
                     .endObject();
         for (String key : new TreeSet<>(reads.keySet()))
             out.beginObject()
-                    .name("from")
-                    .value(Long.toString(reads.get(key)))
-                    .name("type")
-                    .value("fact")
-                    .name("key")
-                    .value(key)
+                    .name("from").value(Long.toString(reads.get(key)))
+                    .name("type").value("fact")
+                    .name("key").value(key)
                     .endObject();
         out.endArray();
     }

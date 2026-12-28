@@ -1,6 +1,11 @@
 package com.iafenvoy.causality.runtime.engine;
 
 import com.iafenvoy.causality.Causality;
+import com.iafenvoy.causality.api.CausalityEvents.*;
+import com.iafenvoy.causality.api.HistoryPage;
+import com.iafenvoy.causality.api.HistoryPage.*;
+import com.iafenvoy.causality.api.SectResidences;
+import com.iafenvoy.causality.api.SkipSettlement;
 import com.iafenvoy.causality.compat.sect.SectGeography;
 import com.iafenvoy.causality.config.CausalitySettings;
 import com.iafenvoy.causality.data.calendar.CalendarInterval;
@@ -56,50 +61,9 @@ public final class Ledger extends SavedData {
         }
     });
     private static final SavedDataType<Ledger> TYPE = new SavedDataType<>(Causality.id("ledger"), Ledger::new, CODEC, null);
-
-    public record Origin(UUID actor, String name, String dimension, int x, int z, Geography geography, int blockX,
-                         int blockZ) {
-        public Origin(UUID actor, String name, String dimension, int x, int z) {
-            this(actor, name, dimension, x, z, null, x * 16 + 8, z * 16 + 8);
-        }
-
-        Origin located(Geography place) {
-            return new Origin(this.actor, this.name, this.dimension, this.x, this.z, place, this.blockX, this.blockZ);
-        }
-
-        public static final Origin WORLD = new Origin(null, "", "minecraft:overworld", 0, 0);
-
-        public static Origin of(ServerPlayer p) {
-            return new Origin(p.getUUID(), p.getGameProfile().name(), p.level().dimension().identifier().toString(),
-                    p.chunkPosition().x(), p.chunkPosition().z(), null, p.getBlockX(), p.getBlockZ());
-        }
-
-        String owner(String scope, Simulation sim) {
-            return switch (scope) {
-                case "world" -> "world";
-                case "dimension" -> "dimension:" + this.dimension;
-                case "continent" -> this.geography == null || this.geography.continent().isEmpty() ? null
-                        : "continent:" + this.geography.continent();
-                case "domain" -> this.geography == null || this.geography.domain().isEmpty() ? null
-                        : "domain:" + this.geography.domain();
-                case "region" -> {
-                    RegionProvider.Region region = sim.provider().locate(this.dimension, this.x, this.z, sim.regionChunks(), this.geography);
-                    yield region == null ? null : region.key();
-                }
-                case "local" -> "local:" + this.dimension + "/chunk/" + this.x + "/" + this.z;
-                case "player" -> this.actor == null ? null : this.actor.toString();
-                default -> throw new IllegalArgumentException(scope);
-            };
-        }
-    }
-
+    private SettlementLog settlements = new SettlementLog(false);
     private Scheduler scheduler = new Scheduler();
     private OfflineContinents continents = new OfflineContinents(Map.of());
-
-    void remember(String key, Origin origin) {
-        if (this.continents.remember(key, origin)) this.setDirty();
-    }
-
     private Compatibility.Binding binding;
     private WorldCalendar baseCalendar;
     private TimelineProgress progress;
@@ -107,16 +71,20 @@ public final class Ledger extends SavedData {
     private PlayerStore players;
     private Archive archive;
     private WorldCalendar calendar;
-
-    public WorldCalendar calendar() {
-        return this.calendar;
-    }
-
     private ObjectStore store = new ObjectStore();
+    private Object historySource = new Object();
     private long clock, seed;
     private final Map<String, Site> sites = new HashMap<>();
     private final Map<String, Long> surveys = new HashMap<>();
     private List<Point> frame;
+    private Journal journal;
+    private boolean executing;
+    private final Map<String, Integer> dispatched = new HashMap<>();
+    private int lastDrained;
+    private final SettlementOrder participants = new SettlementOrder();
+    private Identifier blocked;
+    private boolean inBatch;
+    private int retryDelay, historyWork;
 
     public static WorldCalendar storedCalendar(CompoundTag tag) {
         WorldCalendar base = tag.read("calendar", WorldCalendar.BASE_CODEC).orElse(WorldCalendar.DEFAULT);
@@ -127,12 +95,54 @@ public final class Ledger extends SavedData {
         return changes.isEmpty() ? base : base.withChanges(changes.stream().map(c -> c.resolve(base)).toList());
     }
 
+    public static Ledger get() {
+        MinecraftServer server = ServerRuntime.server();
+        SavedDataStorage storage = server.getDataStorage();
+        Ledger loaded = storage.get(TYPE);
+        if (loaded != null) return loaded;
+        // A failed read also returns null. Only create a ledger when its file is genuinely absent.
+        Path path = TYPE.id().withSuffix(".dat").resolveAgainst(server.getWorldPath(LevelResource.DATA));
+        if (!Files.notExists(path))
+            throw new IllegalStateException("Cannot read causality ledger; refusing to overwrite " + path);
+        return storage.computeIfAbsent(TYPE);
+    }
+
+    private static long boundary(long now, long end, long period) {
+        long delta = period - Math.floorMod(now, period);
+        return delta < end - now ? now + delta : end;
+    }
+
+    private static int worldPeriod(Program p) {
+        return p.subscriptions().containsKey("causality:world_tick") ? p.simulation().interval("world") : 0;
+    }
+
+    public Ledger() {
+        this.journal = new Journal();
+        this.progress = new TimelineProgress();
+        this.players = new PlayerStore();
+        this.facts = new FactStore();
+        this.calendar = WorldCalendar.DEFAULT;
+    }
+
+    public Ledger(CompoundTag snapshot) {
+        this(LedgerSnapshot.CODEC.parse(NbtOps.INSTANCE, snapshot).getOrThrow());
+    }
+
+    private Ledger(LedgerSnapshot state) {
+        this.restore(state, storedCalendar(state.calendar().orElse(WorldCalendar.DEFAULT), state.reforms()));
+    }
+
+    void remember(String key, Origin origin) {
+        if (this.continents.remember(key, origin)) this.setDirty();
+    }
+
+    public WorldCalendar calendar() {
+        return this.calendar;
+    }
+
     private void commitEra(Turn t) {
         this.calendar = t.calendar;
     }
-
-    private Journal journal;
-    private boolean executing;
 
     boolean hasFrame() {
         return this.frame != null;
@@ -155,31 +165,16 @@ public final class Ledger extends SavedData {
                 continue;
             if (cell.kind().equals("continent")) this.discover(plan, cell.key());
             if (plan.subscriptions().containsKey(signal))
-                this.replace(new Turn.Timer("~area/" + (plan.simulation().sect() ? cell.kind() + "/" : "") + cell.key(), this.time() + 1,
-                        0, signal), cell.origin());
+                this.replace(new Turn.Timer("~area/" + (plan.simulation().sect() ? cell.kind() + "/" : "") + cell.key(), this.time() + 1, 0, signal), cell.origin());
         }
         this.frame = null;
         this.setDirty();
     }
 
-    public Ledger() {
-        this.journal = new Journal();
-        this.progress = new TimelineProgress();
-        this.players = new PlayerStore();
-        this.facts = new FactStore();
-        this.calendar = WorldCalendar.DEFAULT;
-    }
-
-    public Ledger(CompoundTag snapshot) {
-        this(LedgerSnapshot.CODEC.parse(NbtOps.INSTANCE, snapshot).getOrThrow());
-    }
-
-    private Ledger(LedgerSnapshot state) {
-        this.restore(state, storedCalendar(state.calendar().orElse(WorldCalendar.DEFAULT), state.reforms()));
-    }
-
     private void restore(LedgerSnapshot state, WorldCalendar calendar) {
         this.store = state.objects();
+        this.historySource = new Object();
+        this.settlements = state.settlements().orElseGet(() -> new SettlementLog(!this.store.editions.isEmpty()));
         this.binding = state.binding().orElse(null);
         this.baseCalendar = state.calendar().orElse(null);
         this.progress = state.progress();
@@ -200,29 +195,15 @@ public final class Ledger extends SavedData {
     }
 
     private LedgerSnapshot state() {
-        return new LedgerSnapshot(this.clock, this.seed, this.scheduler, this.continents, Optional.ofNullable(this.frame),
-                this.calendar.changes().stream().map(Reform::of).toList(), this.sites, this.surveys, this.store,
-                this.journal, this.facts, this.players, this.progress, Optional.ofNullable(this.binding), Optional.ofNullable(this.baseCalendar));
+        return new LedgerSnapshot(this.clock, this.seed, this.scheduler, this.continents, Optional.ofNullable(this.frame), this.calendar.changes().stream().map(Reform::of).toList(), this.sites, this.surveys, this.store, this.journal, this.facts, this.players, this.progress, Optional.ofNullable(this.binding), Optional.ofNullable(this.baseCalendar), Optional.of(this.settlements));
     }
 
     public CompoundTag exportCopy() {
-        return (CompoundTag)
-                LedgerSnapshot.CODEC.encodeStart(NbtOps.INSTANCE, this.state()).getOrThrow();
+        return (CompoundTag) LedgerSnapshot.CODEC.encodeStart(NbtOps.INSTANCE, this.state()).getOrThrow();
     }
 
     public CompoundTag snapshot() {
         return (CompoundTag) CODEC.encodeStart(NbtOps.INSTANCE, this).getOrThrow();
-    }
-
-    public static Ledger get() {
-        MinecraftServer server = ServerRuntime.server();
-        SavedDataStorage storage = server.getDataStorage();
-        Ledger loaded = storage.get(TYPE);
-        if (loaded != null) return loaded;
-        // A failed read also returns null. Only create a ledger when its file is genuinely absent.
-        Path path = TYPE.id().withSuffix(".dat").resolveAgainst(server.getWorldPath(LevelResource.DATA));
-        if (!Files.notExists(path)) throw new IllegalStateException("Cannot read causality ledger; refusing to overwrite " + path);
-        return storage.computeIfAbsent(TYPE);
     }
 
     public String profile(String fallback) {
@@ -329,7 +310,18 @@ public final class Ledger extends SavedData {
                 this.transact(plan, site.origin(), "causality:sect_register", null, this.time(), 0, false, null, site);
                 if (this.serial() == before) continue; // full population: retry at a later survey
             } else if (row.generated() && !site.generated()) continue;
-            this.sites.put(site.key(), Site.of(row == null ? this.serial() : row.first(), site));
+            Site next = Site.of(row == null ? this.serial() : row.first(), site);
+            if (row != null && !row.location().equals(next.location())) {
+                this.store.history.correct(new Calibration(this.geographyRevision() + 1, site.key(), this.time(), row.location(), next.location()));
+                Address holder = this.store.history.latest.get(site.key());
+                if (holder != null && holder.arrived() && !row.place().equals(next.place())) {
+                    ObjectStore.Row updated = this.store.rows.get(holder.sect()).copy();
+                    updated.place = next.place();
+                    updated.region = updated.place.domain().isEmpty() ? updated.place.continentName() : updated.place.domainName();
+                    this.store.rows.put(holder.sect(), updated);
+                }
+            }
+            this.sites.put(site.key(), next);
             this.setDirty();
         }
     }
@@ -347,11 +339,71 @@ public final class Ledger extends SavedData {
      * Latest holder per physical site; an extinct predecessor alone does not imply a ruin.
      */
     public List<SectSite.Holding> holdings(Program plan) {
-        TreeMap<String, SectSite.Holding> latest = new TreeMap<>();
-        for (SectSite.Occupancy entry : this.sects(plan))
-            if (entry.site() != null)
-                latest.put(entry.site().key(), new SectSite.Holding(entry.site(), entry.sect()));
-        return List.copyOf(latest.values());
+        List<SectSite.Holding> result = new ArrayList<>();
+        this.store.history.latest.forEach((key, d) -> result.add(new SectSite.Holding(
+                this.sites.get(key).resolve(key), this.object(plan, d.sect()).orElseThrow(), !d.arrived())));
+        return List.copyOf(result);
+    }
+
+    public Optional<Fact> historicalFact(long eventId) {
+        return Optional.ofNullable(this.settlements.facts.get(eventId));
+    }
+
+    public HistoryPage<Life> objectChanges(long after, int limit) {
+        return HistoryIndex.page(this.store.history.lives, Life::tick, Long.MIN_VALUE, Long.MAX_VALUE, after, limit);
+    }
+
+    /**
+     * In-memory identity of the currently loaded history streams.
+     */
+    public Object historySource() {
+        return this.historySource;
+    }
+
+    public HistoryPage<Address> residenceChanges(long from, long through, long after, int limit) {
+        return HistoryIndex.page(this.store.history.addresses, Address::tick, from, through, after, limit);
+    }
+
+    public long geographyRevision() {
+        return this.store.history.corrections.size();
+    }
+
+    public HistoryPage<Calibration> geographyChanges(long after, int limit) {
+        return HistoryIndex.page(this.store.history.corrections, Calibration::tick, Long.MIN_VALUE, Long.MAX_VALUE, after, limit);
+    }
+
+    public List<Stay> residenceHistory(String sect) {
+        return this.store.history.stays(sect);
+    }
+
+    public Response relocate(Program plan, String sect, String destination, long sourceVersion, long targetVersion) {
+        if (!this.initialized() || this.executing || this.fenced() || (this.skipping() && !this.inBatch) || this.session().settledThrough() < this.time())
+            return new Response(Status.BUSY, "settling");
+        ObjectStore.Row row = this.store.rows.get(sect);
+        Address target = this.store.history.latest.get(destination);
+        if (row == null || row.death != null || row.site.isEmpty() || target == null || !row.type.equals(plan.simulation().sectType()))
+            return new Response(Status.REJECTED, "unknown site or inactive sect");
+        Address source = this.store.history.latest.get(row.site);
+        if (source.eventId() != sourceVersion || target.eventId() != targetVersion || !source.arrived() || !source.sect().equals(sect) || target.arrived())
+            return new Response(Status.STALE, "occupancy");
+        SectSite site = this.sites.get(destination).resolve(destination);
+        this.transact(plan, site.origin(), "causality:sect_move", null, this.time(), 0, false, sect, site);
+        return new Response(Status.ACCEPTED, Optional.of(new Receipt(this.serial(), this.time())), "");
+    }
+
+    public Optional<SectResidences> residences(long tick) {
+        if (!this.initialized()) return Optional.empty();
+        Session state = this.session();
+        if (!state.ready() || tick > state.settledThrough()) return Optional.empty();
+        Map<String, SectResidences.Residence> result = new HashMap<>();
+        Map<String, String> bySect = new HashMap<>();
+        for (Address d : this.store.history.addresses) {
+            if (d.tick() > tick) continue;
+            if (d.arrived()) bySect.put(d.sect(), d.site());
+            Location site = this.store.history.at(d.site(), tick, this.sites.get(d.site()));
+            result.put(d.site(), new SectResidences.Residence(d.site(), site.dimension(), site.blockX(), site.blockZ(), site.geography(), d.arrived() ? Optional.of(d.sect()) : Optional.empty(), d.tick(), d.eventId()));
+        }
+        return Optional.of(new SectResidences(result, bySect));
     }
 
     public List<SectSite.Occupancy> sects(Program plan) {
@@ -379,9 +431,7 @@ public final class Ledger extends SavedData {
         TreeMap<String, Integer> stats = new TreeMap<>();
         for (String key : definition.facts().keySet())
             stats.put(key, ObjectTurn.value(r, definition, key, this.time()));
-        return Optional.of(new WorldObject(id, r.type, r.name, r.region, r.parent, r.born, r.death, r.origin, r.version,
-                Collections.unmodifiableMap(stats), Collections.unmodifiableMap(new TreeMap<>(r.relations)),
-                Optional.ofNullable(r.generated).map(HistoricalName::frozen)));
+        return Optional.of(new WorldObject(id, r.type, r.name, r.region, r.parent, r.born, r.death, r.origin, r.version, Collections.unmodifiableMap(stats), Collections.unmodifiableMap(new TreeMap<>(r.relations)), Optional.ofNullable(r.generated).map(HistoricalName::frozen)));
     }
 
     public List<EventInstance> instances() {
@@ -406,8 +456,7 @@ public final class Ledger extends SavedData {
     }
 
     public List<WorldObject> objects(Program p, boolean includeRetired) {
-        return (includeRetired ? this.store.rows.keySet() : this.store.live.keySet()).stream()
-                .sorted(Comparator.comparingLong(Long::parseLong)).map(id -> this.object(p, id).orElseThrow()).toList();
+        return (includeRetired ? this.store.rows.keySet() : this.store.live.keySet()).stream().sorted(Comparator.comparingLong(Long::parseLong)).map(id -> this.object(p, id).orElseThrow()).toList();
     }
 
     public List<Long> objectHistory(String objectId, long beforeExclusive, int limit) {
@@ -417,8 +466,7 @@ public final class Ledger extends SavedData {
         for (long i = Math.min(this.serial(), beforeExclusive - 1);
              i > 0 && result.size() < limit;
              i--) {
-            if (this.journal.read(i) instanceof JournalEntry row && row.objects().isPresent()
-                    && Arrays.asList(row.objects().get().split(",")).contains(objectId))
+            if (this.journal.read(i) instanceof JournalEntry row && row.objects().isPresent() && Arrays.asList(row.objects().get().split(",")).contains(objectId))
                 result.add(i);
         }
         return List.copyOf(result);
@@ -454,11 +502,11 @@ public final class Ledger extends SavedData {
         stage.calendar = p.calendar();
         if (p.history() != null) {
             CausalitySettings.Workers w = CausalitySettings.COMMON.workers;
-            List<Almanac.Page> pages = p.history().generate(seed, w.bootstrapParallelismCap.getValue(),
-                    w.maxUncommittedTasks.getValue());
+            List<Almanac.Page> pages = p.history().generate(seed, w.bootstrapParallelismCap.getValue(), w.maxUncommittedTasks.getValue());
 
             try {
                 if (p.historyTicks() > 0) {
+                    Almanac.simulationProgress = 0;
                     stage.clock = -p.historyTicks();
                     stage.survey(p, sites);
                     stage.fire(p, Origin.WORLD, "causality:history_start", null);
@@ -473,7 +521,7 @@ public final class Ledger extends SavedData {
                 }
                 stage.advanceHistory(p, 0);
             } finally {
-                Almanac.progress = -1;
+                Almanac.simulationProgress = -1;
             }
         }
         stage.fire(p, Origin.WORLD, "causality:world_ready", null);
@@ -523,6 +571,84 @@ public final class Ledger extends SavedData {
         return this.transact(p, o, signal, player, this.time(), 0, false);
     }
 
+    public Session session() {
+        boolean ready = this.initialized() && !this.executing && !this.fenced();
+        long water = this.scheduler.queue.isEmpty() ? this.time() : Math.min(this.time(), this.scheduler.queue.first().due() - 1);
+        return new Session(Identifier.parse(this.profile("")), ready, this.time(), 0, this.skipping(), this.initialized() ? water : -1);
+    }
+
+    public Page committed(long after, int limit, Set<Identifier> filter) {
+        return this.settlements.page(this, after, limit, filter);
+    }
+
+    public OptionalLong effectiveTick(Identifier series, String scope, long edition, String stage) {
+        OptionalLong value = this.settlements.effectiveTick(series, scope, edition, stage);
+        return value.isPresent() && value.getAsLong() <= this.time() ? value : OptionalLong.empty();
+    }
+
+    public Response submit(Program plan, Request request, ServerPlayer player) {
+        if (!request.profileId().toString().equals(this.profile("")))
+            return new Response(Status.STALE, "profile");
+        if (request.requestId().isBlank() || request.requestId().length() > 256 || request.actorId().isBlank()
+                || request.actorId().length() > 256 || request.scope().length() > 512 || request.expectedStage().length() > 128)
+            return new Response(Status.REJECTED, "invalid fields");
+        String signal = request.signalId().toString();
+        Map<String, String> schema = plan.inputs().get(request.signalId());
+        if (schema == null && plan.choices().contains(signal)) schema = Map.of();
+        if (schema == null || !schema.keySet().equals(request.facts().keySet()))
+            return new Response(Status.REJECTED, "undeclared signal or fields");
+        StringBuilder payload = new StringBuilder();
+        for (Object field : List.of(request.series(), request.scope(), signal, request.actorId(),
+                request.expectedEdition(), request.expectedStage())) {
+            payload.append(field.toString().length()).append(':').append(field);
+        }
+        for (Map.Entry<String, Object> e : new TreeMap<>(request.facts()).entrySet()) {
+            Object value = e.getValue();
+            boolean valid = switch (schema.get(e.getKey())) {
+                case "string" -> value instanceof String s && s.length() <= 512;
+                case "boolean" -> value instanceof Boolean;
+                case "long" -> value instanceof Long;
+                case "int" -> value instanceof Integer;
+                default -> false;
+            };
+            if (!valid) return new Response(Status.REJECTED, "invalid " + e.getKey());
+            payload.append(e.getKey()).append(':').append(value.toString().length()).append(':').append(value);
+        }
+        if (payload.length() > 8192) return new Response(Status.REJECTED, "payload too large");
+        SettlementLog.Stamp previous = this.settlements.requests.get(request.requestId());
+        if (previous != null) return previous.payload().contentEquals(payload) ? previous.response(Status.DUPLICATE)
+                : new Response(Status.REJECTED, "request id conflict");
+        if (!this.initialized() || this.executing || this.fenced() || (this.skipping() && !this.inBatch) || this.session().settledThrough() < this.time())
+            return new Response(Status.BUSY, "settling");
+        if (request.facts().get("occurred") instanceof Long occurred && occurred > this.time())
+            return new Response(Status.REJECTED, "future occurrence");
+        Optional<EventInstance> current = this.instance(request.series(), request.scope(), 0);
+        if (current.map(EventInstance::edition).orElse(0L) != request.expectedEdition()
+                || !current.map(EventInstance::stage).orElse("absent").equals(request.expectedStage()))
+            return new Response(Status.STALE, "edition or stage");
+        if (player != null && !request.actorId().equals("player:" + player.getUUID()))
+            return new Response(Status.REJECTED, "actor mismatch");
+        Origin origin = player == null ? Origin.WORLD : Origin.of(player);
+        if (player == null && request.actorId().startsWith("player:")) {
+            try {
+                UUID uuid = UUID.fromString(request.actorId().substring(7));
+                if (!request.actorId().equals("player:" + uuid)) throw new IllegalArgumentException();
+                origin = new Origin(uuid, uuid.toString(), "minecraft:overworld", 0, 0);
+            } catch (IllegalArgumentException ex) {
+                return new Response(Status.REJECTED, "invalid player");
+            }
+        }
+        long before = this.serial();
+        try {
+            this.transact(plan, origin, signal, player, this.time(), 0, false, null, null, request, payload.toString());
+        } catch (IllegalStateException | IllegalArgumentException ex) {
+            if (this.serial() != before) throw ex;
+            return new Response(Status.REJECTED, String.valueOf(ex.getMessage()));
+        }
+        SettlementLog.Stamp stamp = this.settlements.requests.get(request.requestId());
+        return stamp == null ? new Response(Status.REJECTED, "no matching rule") : stamp.response(Status.ACCEPTED);
+    }
+
     public String explain(Program p, Origin o, String signal, ServerPlayer player) {
         return this.transact(p, o, signal, player, this.time(), 0, true);
     }
@@ -531,25 +657,41 @@ public final class Ledger extends SavedData {
         return this.transact(p, o, signal, actor, tick, parent, dry, null);
     }
 
-    private String transact(Program p, Origin o, String signal, ServerPlayer actor, long tick, long parent, boolean dry,
-                            String objectId) {
+    private String transact(Program p, Origin o, String signal, ServerPlayer actor, long tick, long parent, boolean dry, String objectId) {
         return this.transact(p, o, signal, actor, tick, parent, dry, objectId, null);
     }
 
-    private String transact(Program p, Origin o, String signal, ServerPlayer actor, long tick, long parent, boolean dry, String objectId,
-                            SectSite site) {
+    private String transact(Program p, Origin o, String signal, ServerPlayer actor, long tick, long parent, boolean dry, String objectId, SectSite site) {
+        return this.transact(p, o, signal, actor, tick, parent, dry, objectId, site, null, null);
+    }
+
+    private String transact(Program p, Origin o, String signal, ServerPlayer actor, long tick, long parent, boolean dry, String objectId, SectSite site, Request request, String payload) {
         if (this.executing) throw new IllegalStateException("Reentrant signal");
         this.executing = true;
         try {
             Turn t = new Turn(p, o, this.seed, tick, this.serial(), this.facts::read, actor);
+            t.request = request;
             t.calendar = this.calendar;
             t.objects.bind(this.store);
             if (objectId != null && objectId.startsWith("~instance/")) t.world.due(objectId);
             else t.objects.addressed = objectId;
             if (site == null) t.run(signal, parent);
+            else if (objectId != null) t.relocate(objectId, site);
             else t.register(site);
             t.world.validateDeadline();
             if (dry || t.records.isEmpty()) return t.explanations.toString();
+            EventInstance target = null;
+            if (request != null) {
+                for (EventInstance row : t.world.changes.values()) {
+                    if (!row.series().equals(request.series())) continue;
+                    long expected = request.expectedEdition();
+                    boolean reopened = row.edition() == expected + 1 && row.source() > this.serial();
+                    if (!row.scope().equals(request.scope()) || (row.edition() != expected && !reopened))
+                        throw new IllegalArgumentException("wrong target");
+                    target = row;
+                }
+                if (target == null) throw new IllegalArgumentException("no instance change");
+            }
             if (!t.payments.isEmpty()) {
                 if (!t.costs.isEmpty()) throw new IllegalStateException("Cannot mix Saturn cost with escrow");
                 this.players.settle(t.payments, o.actor, actor);
@@ -588,13 +730,17 @@ public final class Ledger extends SavedData {
                         Optional.ofNullable(o.geography), participant, participant.map(id -> this.players.get(id).revision()),
                         credit, views, variants);
                 this.journal.append(entry.id(), record);
-                if (views.isPresent() && this.archive != null) this.archive.append(entry.id(), record, p.history().primary());
+                if (views.isPresent() && this.archive != null)
+                    this.archive.append(entry.id(), record, p.history().primary());
                 if (entry.owner().equals("world") && p.simulation().regionalHistory().isPresent()) {
                     Identifier signalId = Identifier.tryParse(entry.signal());
                     if (signalId != null && p.simulation().regionalHistory().get().tracks(signalId))
                         this.store.milestones.add(new RegionalHistory.Milestone(tick, entry.id(), signalId));
                 }
             }
+            this.settlements.append(t.world.changes.values(), tick, request != null ? request.actorId() : o.actor == null ? "" : "player:" + o.actor);
+            if (request != null)
+                this.settlements.record(request.requestId(), new SettlementLog.Stamp(payload, target.updated(), tick, Optional.of(request.facts())));
             if (o.actor != null) this.players.recordEvents(o.actor, t.records.size());
             for (Turn.Timer timer : t.timers.values()) this.scheduler.replace(tick, timer, o);
             this.setDirty();
@@ -620,9 +766,7 @@ public final class Ledger extends SavedData {
 
     public String failedJobs(long after) {
         StringJoiner lines = new StringJoiner("\n");
-        this.scheduler.failures.tailMap(after, false).values().stream().limit(20).forEach(f ->
-                lines.add("#" + f.id() + " " + f.key() + " " + f.original().signal() + " tick=" + f.tick()
-                        + " retries=" + f.retries() + (f.stale() ? " superseded" : "")));
+        this.scheduler.failures.tailMap(after, false).values().stream().limit(20).forEach(f -> lines.add("#" + f.id() + " " + f.key() + " " + f.original().signal() + " tick=" + f.tick() + " retries=" + f.retries() + (f.stale() ? " superseded" : "")));
         return lines.length() == 0 ? "No failed jobs" : lines.toString();
     }
 
@@ -658,17 +802,9 @@ public final class Ledger extends SavedData {
             return;
         }
         long before = this.serial();
-        this.transact(p, origin, timer.signal(), id == null || phase == Phase.HISTORY ? null
-                : ServerRuntime.server().getPlayerList().getPlayer(id), tick, timer.parent(), false, key.startsWith("~instance/") ? key : objectId);
+        this.transact(p, origin, timer.signal(), id == null || phase == Phase.HISTORY ? null : ServerRuntime.server().getPlayerList().getPlayer(id), tick, timer.parent(), false, key.startsWith("~instance/") ? key : objectId);
         boolean matched = this.serial() > before;
         this.scheduler.log(tick, key, matched ? "execute" : "unmatched", matched ? before + 1 : 0, timer.parent(), timer);
-    }
-
-    private final Map<String, Integer> dispatched = new HashMap<>();
-    private int lastDrained;
-
-    private enum Phase {
-        HISTORY, LIVE
     }
 
     private boolean drain(Program p, Phase phase, long until, int limit, long deadline) {
@@ -714,31 +850,89 @@ public final class Ledger extends SavedData {
         return this.progress.skipping();
     }
 
+    public void registerParticipant(Identifier id, SkipSettlement.Participant participant) {
+        this.registerParticipant(id, Set.of(), participant);
+    }
+
+    public void registerParticipant(Identifier id, Set<Identifier> after, SkipSettlement.Participant participant) {
+        if (this.inBatch) throw new IllegalStateException("Reentrant registration");
+        this.participants.register(id, after, participant);
+        if (this.skipping() && this.progress.participants().putIfAbsent(id, this.skipStart()) == null) this.setDirty();
+        if (id.equals(this.blocked)) {
+            this.blocked = null;
+            this.retryDelay = 0;
+        }
+    }
+
+    public Optional<Identifier> pendingSettlement() {
+        return this.skipping() ? this.participants.pending(this.progress.participants(), this.target()) : Optional.empty();
+    }
+
+    public SkipSettlement.State settlement() {
+        long water = this.session().settledThrough();
+        for (long value : this.progress.participants().values()) water = Math.min(water, value);
+        return new SkipSettlement.State(this.target(), water, this.progress.participants(), Optional.ofNullable(this.blocked));
+    }
+
+    private void settleBatch() {
+        if (this.retryDelay > 0) {
+            this.retryDelay--;
+            return;
+        }
+        Identifier id = this.pendingSettlement().orElse(null);
+        if (id != null) {
+            this.inBatch = true;
+            try {
+                SkipSettlement.Participant handler = this.participants.get(id);
+                if (handler == null) throw new IllegalStateException("Participant not registered");
+                long water = this.progress.participants().get(id);
+                long next = handler.advance(this.skipStart(), water, this.target());
+                if (next < water || next > this.target())
+                    throw new IllegalStateException("Invalid settlement watermark " + next);
+                this.progress.participants().put(id, next);
+                this.blocked = null;
+                this.setDirty();
+            } catch (RuntimeException ex) {
+                if (!id.equals(this.blocked)) Causality.LOGGER.error("Skip blocked by {}", id, ex);
+                this.blocked = id;
+                this.retryDelay = 19;
+                return;
+            } finally {
+                this.inBatch = false;
+            }
+
+        }
+        if (this.progress.participants().values().stream().allMatch(t -> t == this.time())) {
+            this.progress.finish(this.time());
+            this.setDirty();
+        }
+    }
+
     public long skip(long ticks) {
         if (ticks <= 0 || this.executing || this.progress.advancing() || this.progress.fenced())
             throw new IllegalStateException("Busy or invalid duration");
         long end = Math.addExact(this.time(), ticks);
         if (end > Long.MAX_VALUE - Integer.MAX_VALUE)
             throw new IllegalArgumentException("Target too far");
+        this.participants.validate();
         this.progress.skip(this.time(), end);
+        this.participants.order().forEach(id -> this.progress.participants().put(id, this.time()));
         this.begin();
         this.setDirty();
         return end;
     }
 
     public boolean cancelSkip() {
-        if (!this.skipping() || this.executing) return false;
-        this.progress.finish(this.time());
+        if (!this.skipping() || this.executing || this.inBatch) return false;
+        if (!this.progress.participants().isEmpty() && (this.time() > this.skipStart() || this.fenced())) {
+            // Cancellation stops further advancement, never discards already committed work.
+            this.progress.advanceTo(this.fenced() ? this.time() + 1 : this.time());
+        } else {
+            this.progress.finish(this.time());
+        }
         this.setDirty();
         return true;
     }
-
-    private static long boundary(long now, long end, long period) {
-        long delta = period - Math.floorMod(now, period);
-        return delta < end - now ? now + delta : end;
-    }
-
-    private int historyWork;
 
     private void advanceHistory(Program p, long end) {
         if (p.historyTicks() == 0) {
@@ -753,12 +947,8 @@ public final class Ledger extends SavedData {
             this.drain(p, Phase.HISTORY, next, Integer.MAX_VALUE, Long.MAX_VALUE);
             this.clock = next;
             this.runPeriods(p, next);
-            Almanac.progress = (int) (100.0 * (1.0 + (double) next / p.historyTicks()));
+            Almanac.simulationProgress = (int) (100.0 * (1.0 + (double) next / p.historyTicks()));
         }
-    }
-
-    private static int worldPeriod(Program p) {
-        return p.subscriptions().containsKey("causality:world_tick") ? p.simulation().interval("world") : 0;
     }
 
     private long nextBoundary(Program p, long end, int sample) {
@@ -788,6 +978,11 @@ public final class Ledger extends SavedData {
     }
 
     public void tick(Program p) {
+        if (this.inBatch) throw new IllegalStateException("Reentrant settlement");
+        if (this.skipping() && this.time() == this.target()) {
+            this.settleBatch();
+            return;
+        }
         this.dispatched.clear();
         CausalitySettings.Scheduler settings = CausalitySettings.COMMON.scheduler;
         int budget = settings.maxWorkUnitsPerTick.getValue();
@@ -812,7 +1007,8 @@ public final class Ledger extends SavedData {
                 budget -= this.lastDrained;
             }
             this.clock = next;
-            if (next == end && this.progress.advancing()) this.progress.finish(next);
+            if (next == end && this.progress.advancing() && this.progress.participants().isEmpty())
+                this.progress.finish(next);
             this.runPeriods(p, next);
             int world = worldPeriod(p);
             if (world > 0 && next % world == 0 && this.dispatched.merge("world", 1, Integer::sum) >= p.simulation().quota("world"))
@@ -820,5 +1016,45 @@ public final class Ledger extends SavedData {
             if (sample > 0 && Frames.due(p, next))
                 return; // wait for Frames.commit before proceeding
         } while (this.time() < end && --budget > 0 && System.nanoTime() < deadline);
+    }
+
+    private enum Phase {
+        HISTORY, LIVE
+    }
+
+    public record Origin(UUID actor, String name, String dimension, int x, int z, Geography geography, int blockX,
+                         int blockZ) {
+        public static final Origin WORLD = new Origin(null, "", "minecraft:overworld", 0, 0);
+
+        public static Origin of(ServerPlayer p) {
+            return new Origin(p.getUUID(), p.getGameProfile().name(), p.level().dimension().identifier().toString(),
+                    p.chunkPosition().x(), p.chunkPosition().z(), null, p.getBlockX(), p.getBlockZ());
+        }
+
+        public Origin(UUID actor, String name, String dimension, int x, int z) {
+            this(actor, name, dimension, x, z, null, x * 16 + 8, z * 16 + 8);
+        }
+
+        Origin located(Geography place) {
+            return new Origin(this.actor, this.name, this.dimension, this.x, this.z, place, this.blockX, this.blockZ);
+        }
+
+        String owner(String scope, Simulation sim) {
+            return switch (scope) {
+                case "world" -> "world";
+                case "dimension" -> "dimension:" + this.dimension;
+                case "continent" ->
+                        this.geography == null || this.geography.continent().isEmpty() ? null : "continent:" + this.geography.continent();
+                case "domain" ->
+                        this.geography == null || this.geography.domain().isEmpty() ? null : "domain:" + this.geography.domain();
+                case "region" -> {
+                    RegionProvider.Region region = sim.provider().locate(this.dimension, this.x, this.z, sim.regionChunks(), this.geography);
+                    yield region == null ? null : region.key();
+                }
+                case "local" -> "local:" + this.dimension + "/chunk/" + this.x + "/" + this.z;
+                case "player" -> this.actor == null ? null : this.actor.toString();
+                default -> throw new IllegalArgumentException(scope);
+            };
+        }
     }
 }

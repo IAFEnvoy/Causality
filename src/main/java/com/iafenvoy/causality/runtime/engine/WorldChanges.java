@@ -50,6 +50,8 @@ final class WorldChanges {
         return old;
     }
 
+    // A rule may join, set results and finish in a single journal entry.
+    final Map<String, EventInstance> changes = new LinkedHashMap<>();
     private EventInstance due;
 
     void due(String path) {
@@ -72,6 +74,12 @@ final class WorldChanges {
 
     String scope(String key) {
         Geography place = this.turn.origin.geography();
+        if (key.startsWith("$input.")) {
+            Object value = this.turn.request == null ? null : this.turn.request.facts().get(key.substring(7));
+            if (!(value instanceof String scope) || scope.isBlank())
+                throw new IllegalArgumentException("Expected nonempty string for " + key);
+            return scope;
+        }
         return switch (key) {
             case "$due" -> {
                 if (this.due == null) throw new IllegalStateException("$due requires an instance deadline");
@@ -91,6 +99,7 @@ final class WorldChanges {
 
     String participant(String ref) {
         if (ref.equals("actor")) {
+            if (this.turn.request != null) return this.turn.request.actorId();
             if (this.turn.origin.actor() == null) throw new IllegalStateException("Actor required");
             return "player:" + this.turn.origin.actor();
         }
@@ -101,6 +110,7 @@ final class WorldChanges {
     private void save(EventInstance row, String action) {
         this.latest.merge(row.lane(), row, (a, b) -> a.edition() > b.edition() ? a : b);
         this.editions.put(row.key(), row);
+        this.changes.put(row.updated() + ":" + row.key(), row);
         String path = "~instance/" + (row.scope().isEmpty() ? row.series() : row.key());
         if (!Set.of("claim", "join", "result").contains(action))
             this.turn.timers.put(path, new Turn.Timer(path, row.due(), this.turn.serial(), row.active() && !row.signal().isEmpty() ? row.signal() : null));
@@ -122,8 +132,7 @@ final class WorldChanges {
         if (op.action().equals("open")) {
             if (old != null && old.active()) throw new IllegalStateException("Already active: " + old.key());
             String host = op.host().map(this.turn.objects::resolve).orElse("");
-            this.save(new EventInstance(op.series(), old == null ? 1 : Math.incrementExact(old.edition()), host, op.stage(),
-                    op.delay().map(this::deadline).orElse(0L), op.onDue().map(Object::toString).orElse(""), serial, serial, false, scope, Map.of(), Set.of()), "open");
+            this.save(new EventInstance(op.series(), old == null ? 1 : Math.incrementExact(old.edition()), host, op.stage(), op.delay().map(this::deadline).orElse(0L), op.onDue().map(Object::toString).orElse(""), serial, serial, false, scope, Map.of(), Set.of()), "open");
             return;
         }
         boolean claim = op.action().equals("claim");
@@ -153,8 +162,7 @@ final class WorldChanges {
                 throw new IllegalStateException("No participant result");
             claims.add(participant);
         }
-        this.save(new EventInstance(old.series(), old.edition(), old.host(), stage, due, signal, old.source(), serial,
-                old.claimed() || claim && participant == null, old.scope(), results, claims), op.action());
+        this.save(new EventInstance(old.series(), old.edition(), old.host(), stage, due, signal, old.source(), serial, old.claimed() || claim && participant == null, old.scope(), results, claims), op.action());
     }
 
     private Relation get(int i) {

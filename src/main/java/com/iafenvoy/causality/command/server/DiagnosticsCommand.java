@@ -72,6 +72,6 @@ public final class DiagnosticsCommand {
         Ledger ledger = Ledger.get();
         Program compiled = Program.load(server.registryAccess(), Identifier.parse(ledger.profile("")));
         ledger.validateVersion(compiled.version());
-        return report(c.getSource(), compiled.version() + " tick=" + ledger.time() + " events=" + ledger.serial() + " pending=" + ledger.pending() + " failed=" + ledger.failures());
+        return report(c.getSource(), compiled.version() + " tick=" + ledger.time() + " events=" + ledger.serial() + " publicHistory=" + com.iafenvoy.causality.api.ScopedHistory.of(server).graphEntries().size() + " pending=" + ledger.pending() + " failed=" + ledger.failures());
     }
 }

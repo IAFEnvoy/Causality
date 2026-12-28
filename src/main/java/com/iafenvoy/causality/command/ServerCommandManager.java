@@ -19,6 +19,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import static com.iafenvoy.causality.Causality.MOD_ID;
 import static net.minecraft.commands.Commands.literal;
 
+//FIXME::Refactor command system
 @EventBusSubscriber
 public final class ServerCommandManager {
     private ServerCommandManager() {

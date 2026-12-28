@@ -43,10 +43,9 @@ public final class ServerRuntime {
     private static final SkipBar SKIP_BAR = new SkipBar();
     private static final Frames FRAMES = new Frames();
     private static final GraphExport GRAPHS = new GraphExport();
-
     private static Program active;
     private static Ledger publishedLedger;
-    private static long publishedRevision;
+    private static long publishedRevision, publishedGeography;
     private static boolean publishSites;
 
     private ServerRuntime() {
@@ -74,11 +73,13 @@ public final class ServerRuntime {
     public static void synchronizeSites(Ledger ledger) {
         if (!publishSites || !ledger.initialized()) return;
         long revision = ledger.siteRevision(active);
-        if (publishedLedger == ledger && revision == publishedRevision) return;
+        if (publishedLedger == ledger && revision == publishedRevision && ledger.geographyRevision() == publishedGeography)
+            return;
         List<SectSite.Holding> holdings = ledger.holdings(active);
         for (ServerLevel level : server().getAllLevels()) SectPublisher.publish(level, holdings);
         publishedLedger = ledger;
         publishedRevision = revision;
+        publishedGeography = ledger.geographyRevision();
     }
 
     @SubscribeEvent
@@ -103,11 +104,12 @@ public final class ServerRuntime {
     public static void bootstrap(ServerStartingEvent e) {
         MinecraftServer server = e.getServer();
         Ledger ledger = Ledger.get();
-        ProfileDefinition profile = CausalityDatapackRegistries.get(server.registryAccess(), CausalityResourceKeys.PROFILE,
-                Identifier.parse(ledger.profile("")));
-        Almanac.showProgress = profile.presentation().flatMap(ProfileDefinition.Presentation::loading).filter("causality:history"::equals).isPresent();
+        ProfileDefinition profile = CausalityDatapackRegistries.get(server.registryAccess(), CausalityResourceKeys.PROFILE, Identifier.parse(ledger.profile("")));
+        Almanac.completedAt = 0;
+        Almanac.showProgress = !ledger.initialized() && active.history() != null && profile.presentation().flatMap(ProfileDefinition.Presentation::loading).filter("causality:history"::equals).isPresent();
         try {
             ledger.bootstrapWorld(active);
+            if (Almanac.showProgress) Almanac.completedAt = System.nanoTime();
             if (active.simulation().sect())
                 for (SectSite.Occupancy entry : ledger.sects(active))
                     if (entry.site() != null) {
@@ -123,6 +125,7 @@ public final class ServerRuntime {
 
     @SubscribeEvent
     public static void stop(ServerStoppedEvent e) {
+        Almanac.completedAt = 0;
         active = null;
         publishSites = false;
         publishedLedger = null;
@@ -177,9 +180,7 @@ public final class ServerRuntime {
         TriggerDispatcher.clearModule(player.getUUID(), MOD_ID);
         for (Map.Entry<String, Trigger> entry : active.triggers().entrySet()) {
             String signal = entry.getKey();
-            TriggerDispatcher.register(new TriggerSubscription(player.getUUID(), MOD_ID, signal, entry.getValue(),
-                    input -> input.context().actor() == player, input -> Ledger.get().receive(active, player, signal),
-                    false));
+            TriggerDispatcher.register(new TriggerSubscription(player.getUUID(), MOD_ID, signal, entry.getValue(), input -> input.context().actor() == player, input -> Ledger.get().receive(active, player, signal), false));
         }
     }
 

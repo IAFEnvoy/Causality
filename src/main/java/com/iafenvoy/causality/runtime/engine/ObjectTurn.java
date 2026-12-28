@@ -26,6 +26,8 @@ final class ObjectTurn {
     private String self, target, created, title;
     private final Set<String> participants = new LinkedHashSet<>();
     private final List<String> summary = new ArrayList<>();
+    private final Map<String, Long> membership = new TreeMap<>();
+    String addressed;
 
     void finish(String level) {
         if (!this.participants.isEmpty())
@@ -33,9 +35,6 @@ final class ObjectTurn {
         if (level.equals("summary") && !this.summary.isEmpty())
             this.turn.summaries.put(this.turn.serial(), String.join("; ", this.summary));
     }
-
-    String addressed;
-    private final Map<String, Long> membership = new TreeMap<>();
 
     ObjectTurn(Turn turn) {
         this.turn = turn;
@@ -50,6 +49,7 @@ final class ObjectTurn {
     void commit() {
         this.turn.world.commit();
         if (this.writes.isEmpty()) return;
+        this.store.history.commit(this.store.rows, this.writes, this.turn.time);
         this.writes.forEach((id, row) -> {
             this.store.rows.put(id, row);
             if (row.death != null) this.store.live.remove(id);
@@ -78,6 +78,18 @@ final class ObjectTurn {
         return id;
     }
 
+    void relocate(String id, SectSite site) {
+        Row old = this.store.rows.get(id);
+        this.turn.depends("object/" + id, old.version);
+        this.turn.depends("vacancy/" + site.key(), this.store.history.latest.get(site.key()).eventId());
+        this.participants.add(id);
+        Row row = this.edit(id);
+        row.site = site.key();
+        row.place = site.origin().geography();
+        row.region = row.place.domain().isEmpty() ? row.place.continentName() : row.place.domainName();
+        this.membership.put(row.type, this.turn.serial());
+    }
+
     private Row edit(String id) {
         Row r = this.writes.computeIfAbsent(id, k -> {
             Row original = this.store.rows.get(k);
@@ -89,7 +101,7 @@ final class ObjectTurn {
     }
 
     private List<String> active(String type) {
-        TreeSet<String> ids = new TreeSet<>();
+        Set<String> ids = new TreeSet<>();
         for (String id : this.store.live.keySet()) if (this.store.live.get(id).equals(type)) ids.add(id);
         this.writes.forEach((id, r) -> {
             if (r.death != null) ids.remove(id);
@@ -105,7 +117,7 @@ final class ObjectTurn {
         if (rule.selector() != null) {
             if (this.addressed != null) ids.removeIf(id -> !id.equals(this.addressed));
             List<String> result = List.copyOf(rule.selector().select(List.copyOf(ids), Naming.key(this.turn.seed, rule.id() + "/" + this.turn.time + "/" + this.turn.serial())));
-            HashSet<String> allowed = new HashSet<>(ids);
+            Set<String> allowed = new HashSet<>(ids);
             for (String id : result)
                 if (!allowed.remove(id)) throw new IllegalArgumentException("Invalid or duplicate selection: " + id);
             return result;

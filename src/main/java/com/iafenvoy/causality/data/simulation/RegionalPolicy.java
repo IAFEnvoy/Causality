@@ -1,6 +1,6 @@
 package com.iafenvoy.causality.data.simulation;
 
-import com.iafenvoy.causality.data.DataCodecs;
+import com.iafenvoy.causality.data.DefinitionFields;
 import com.iafenvoy.causality.data.calendar.CalendarInterval;
 import com.iafenvoy.causality.data.calendar.Epoch;
 import com.iafenvoy.causality.data.calendar.builtin.FixedCalendar;
@@ -57,7 +57,7 @@ public record RegionalPolicy(String every, List<String> choices, Map<Identifier,
                 Codec.STRING.fieldOf("id").forGetter(Entity::id),
                 Codec.STRING.fieldOf("kind").forGetter(Entity::kind),
                 CHOICES.fieldOf("names").forGetter(Entity::names),
-                DataCodecs.DURATION.fieldOf("lifespan").forGetter(Entity::lifespan),
+                DefinitionFields.DURATION.fieldOf("lifespan").forGetter(Entity::lifespan),
                 Identifier.CODEC.listOf().optionalFieldOf("requires", List.of()).forGetter(Entity::requires),
                 Identifier.CODEC.listOf().optionalFieldOf("forbids", List.of()).forGetter(Entity::forbids),
                 Codec.STRING.optionalFieldOf("predecessor").forGetter(Entity::predecessor)
@@ -77,7 +77,7 @@ public record RegionalPolicy(String every, List<String> choices, Map<Identifier,
     }
 
     public static final Codec<RegionalPolicy> CODEC = RecordCodecBuilder.create(i -> i.group(
-            DataCodecs.DURATION.fieldOf("every").forGetter(RegionalPolicy::every),
+            DefinitionFields.DURATION.fieldOf("every").forGetter(RegionalPolicy::every),
             CHOICES.fieldOf("choices").forGetter(RegionalPolicy::choices),
             Codec.unboundedMap(Identifier.CODEC, CHOICES).optionalFieldOf("milestones", Map.of()).forGetter(RegionalPolicy::milestones),
             Codec.intRange(1, 16384).optionalFieldOf("limit", 1024).forGetter(RegionalPolicy::limit),

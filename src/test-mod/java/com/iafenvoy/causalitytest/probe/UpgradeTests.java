@@ -2,6 +2,7 @@ package com.iafenvoy.causalitytest.probe;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.iafenvoy.causality.Causality;
 import com.iafenvoy.causality.runtime.engine.Ledger;
 import com.iafenvoy.causality.runtime.engine.Program;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,7 +20,7 @@ final class UpgradeTests {
                 """.formatted(delta)).getAsJsonObject());
     }
     static void compatibility(GameTestHelper h) {
-        Program empty = Program.load(h.getLevel().getServer().registryAccess(), Identifier.parse("causality:default"));
+        Program empty = Program.load(h.getLevel().getServer().registryAccess(), Identifier.fromNamespaceAndPath(Causality.MOD_ID, "default"));
         Program p = plan(h, -1);
         Ledger ledger = new Ledger();
         ledger.bind("fixture:upgrade", p);

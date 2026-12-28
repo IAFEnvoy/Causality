@@ -10,9 +10,13 @@ public record SectSite(String key, String name, String tier, boolean generated, 
         OCCUPIED, SUCCESSION, RUIN
     }
 
-    public record Holding(SectSite site, WorldObject lastHolder) {
+    public record Holding(SectSite site, WorldObject lastHolder, boolean vacant) {
+        public Holding(SectSite site, WorldObject lastHolder) {
+            this(site, lastHolder, !lastHolder.alive());
+        }
+
         public Use use() {
-            if (!this.lastHolder.alive()) return Use.RUIN;
+            if (this.vacant || !this.lastHolder.alive()) return Use.RUIN;
             return this.lastHolder.parent().isEmpty() ? Use.OCCUPIED : Use.SUCCESSION;
         }
     }

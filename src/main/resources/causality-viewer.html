@@ -363,21 +363,22 @@ function load(raw){
   if(!target.has(key))target.set(key,[]);target.get(key).push(row);
  }
  for(const n of d.nodes){
-  if(!n||typeof n.id!=='string'||!/^T?\d+$/.test(n.id)||index.has(n.id)||!['chapter','event','pending'].includes(n.kind)||!Number.isFinite(n.tick)||!Array.isArray(n.incoming))throw new GraphError('节点格式或序号异常');
+  if(!n||typeof n.id!=='string'||!/^[TS]?\d+$/.test(n.id)||index.has(n.id)||!['chapter','event','pending'].includes(n.kind)||!Number.isFinite(n.tick)||!Array.isArray(n.incoming))throw new GraphError('节点格式或序号异常');
   if(n.provenance!==undefined&&!Array.isArray(n.provenance))throw new GraphError('事件来源记录格式异常');
   for(const ref of n.provenance||[])if(!lookup.get(ref.type)?.has(ref.id))throw new GraphError('事件来源引用无效：#', n.id);
   n.out=[];n.title=String(n.title||n.rule||n.chapter||n.signal||n.id);n.rank=levels.indexOf(n.level||'normal');n.original={title:n.title,date:n.date,participants:n.participants,views:n.views};index.set(n.id,n);
  }
  if(d.causalLinks!==undefined&&!Array.isArray(d.causalLinks))throw new GraphError('来源连线格式异常');
  for(const e of d.causalLinks||[]){
-  if(!index.has(e.from)||!index.has(e.to)||!['timer','object','instance','relation'].includes(e.type)||e.from===e.to)throw new GraphError('来源连线引用无效');
+  if(!index.has(e.from)||!index.has(e.to)||!['timer','object','instance','relation','trigger'].includes(e.type)||e.from===e.to)throw new GraphError('来源连线引用无效');
+  if(e.type==='trigger'&&index.get(e.to).incoming.some(r=>r.from===e.from&&r.type===e.type))continue;
   index.get(e.to).incoming.push({...e,supplemental:true});
  }
  for(const n of d.nodes)for(const e of n.incoming){
   if(!index.has(e.from)||!Object.hasOwn(colors,e.type)) throw new GraphError('关系引用无效：#', n.id);
   e.to=n.id;index.get(e.from).out.push(e);linkCount++;
  }
- d.nodes.sort((a,b)=>a.tick-b.tick || Number(a.kind==='pending')-Number(b.kind==='pending') || Number(a.id.replace('T',''))-Number(b.id.replace('T','')));
+ d.nodes.sort((a,b)=>a.tick-b.tick || Number(a.kind==='pending')-Number(b.kind==='pending') || Number(a.id.replace(/^[TS]/,''))-Number(b.id.replace(/^[TS]/,'')));
  evidenceIndex=lookup;timerIndex=timers;failureIndex=failures;data=d;byId=index;selected=d.nodes.find(n=>n.tick>=0)?.id??d.nodes[0]?.id;scale=1;
  d.originalDate=d.date;d.linkCount=linkCount;
  const languages=new Set(),collect=map=>Object.keys(map||{}).forEach(code=>languages.add(code));

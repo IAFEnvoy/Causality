@@ -18,6 +18,8 @@ public record Almanac(String title, String author, int price, List<Chapter> chap
                       Map<String, Author> authors) {
     public static volatile int progress = -1;
     public static volatile boolean showProgress;
+    public static volatile int simulationProgress = -1;
+    public static volatile long completedAt;
 
     public List<Page> generate(long seed, int threads, int limit) {
         if (threads < 1 || limit < 1) throw new IllegalArgumentException("Invalid worker budget");

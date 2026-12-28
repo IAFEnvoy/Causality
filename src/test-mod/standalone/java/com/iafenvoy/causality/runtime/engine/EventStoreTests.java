@@ -43,7 +43,7 @@ public final class EventStoreTests {
     static void main(String[] args) {
         // Direct store transitions only use the calendar, not registered game content.
         run(new Program(null, Map.of(), Map.of(), "test", null, null, Map.of(), Set.of(),
-                false, WorldCalendar.DEFAULT, List.of(), 0, null, null));
+                false, WorldCalendar.DEFAULT, List.of(), 0, null, null, Map.of()));
         System.out.println("PASS event store: codecs, indexes, transitions, claims and reservations");
     }
     public static void run() {

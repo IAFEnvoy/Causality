@@ -1,6 +1,6 @@
 package com.iafenvoy.causality.data.history;
 
-import com.iafenvoy.causality.data.DataCodecs;
+import com.iafenvoy.causality.data.DefinitionFields;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -59,7 +59,7 @@ public record HistoryDefinition(String title, String author, int price, List<Cha
     public record Chapter(Identifier id, String before, List<Choice> choices) {
         public static final Codec<Chapter> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Identifier.CODEC.fieldOf("id").forGetter(Chapter::id),
-                DataCodecs.DURATION.fieldOf("before").forGetter(Chapter::before),
+                DefinitionFields.DURATION.fieldOf("before").forGetter(Chapter::before),
                 Choice.CODEC.listOf().fieldOf("choices").forGetter(Chapter::choices)
         ).apply(i, Chapter::new));
     }

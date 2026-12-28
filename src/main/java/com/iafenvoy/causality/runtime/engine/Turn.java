@@ -1,5 +1,6 @@
 package com.iafenvoy.causality.runtime.engine;
 
+import com.iafenvoy.causality.api.CausalityEvents;
 import com.iafenvoy.causality.data.DefinitionFields;
 import com.iafenvoy.causality.data.calendar.EraReform;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
@@ -27,16 +28,7 @@ import java.util.function.Function;
  * Transaction-local outbox. No durable state or external actions until the whole chain succeeds.
  */
 final class Turn {
-    record Input(String signal, long parent) {
-    }
-
-    record Entry(long id, long parent, String rule, String signal, String owner, String detail,
-                 Map<String, Long> reads) {
-    }
-
-    record Timer(String key, long due, long parent, String signal) {
-    }
-
+    CausalityEvents.Request request;
     final Program plan;
     final Ledger.Origin origin;
     final long seed, time;
@@ -53,6 +45,15 @@ final class Turn {
     final StringJoiner explanations = new StringJoiner("; ");
     WorldCalendar calendar;
     WorldCalendar.Change reform;
+    final WorldChanges world = new WorldChanges(this);
+    final ObjectTurn objects = new ObjectTurn(this);
+    final Map<Long, String> participants = new HashMap<>(), summaries = new HashMap<>();
+    final Map<Long, String> titles = new HashMap<>(), levels = new HashMap<>();
+    private long serial;
+    private int budget = 4096;
+    private String owner, rule;
+    private StringJoiner detail;
+    private final Map<String, Long> reads = new TreeMap<>();
 
     WorldCalendar.Date date() {
         WorldCalendar.Date date = this.calendar.at(this.time);
@@ -91,11 +92,6 @@ final class Turn {
         this.emit("causality:era_changed");
     }
 
-    final WorldChanges world = new WorldChanges(this);
-    final ObjectTurn objects = new ObjectTurn(this);
-    final Map<Long, String> participants = new HashMap<>(), summaries = new HashMap<>();
-    final Map<Long, String> titles = new HashMap<>(), levels = new HashMap<>();
-
     long serial() {
         return this.serial;
     }
@@ -103,12 +99,6 @@ final class Turn {
     void depends(String key, long id) {
         if (id > 0) this.reads.putIfAbsent(key, id);
     }
-
-    private long serial;
-    private int budget = 4096;
-    private String owner, rule;
-    private StringJoiner detail;
-    private final Map<String, Long> reads = new TreeMap<>();
 
     Turn(Program plan, Ledger.Origin origin, long seed, long time, long serial, Function<String, Object> source, ServerPlayer player) {
         this.calendar = plan.calendar();
@@ -125,14 +115,20 @@ final class Turn {
         if (--this.budget < 0) throw new IllegalStateException("Chain limit at " + this.rule);
     }
 
+    void relocate(String id, SectSite site) {
+        this.serial++;
+        this.objects.relocate(id, site);
+        this.objects.finish("normal");
+        this.records.add(new Entry(this.serial, 0, "causality:sect_move", "causality:sect_move", site.key(), id, Map.copyOf(this.reads)));
+    }
+
     void register(SectSite site) {
         this.detail = new StringJoiner(", ");
         this.serial++;
         this.objects.spawn(this.plan.catalog().type(this.plan.simulation().sectType()), site);
         if (this.objects.created() == null) return;
         this.objects.finish("normal");
-        this.records.add(new Entry(this.serial, 0, "causality:sect_register", "causality:sect_register", site.key(),
-                this.detail.toString(), Map.copyOf(this.reads)));
+        this.records.add(new Entry(this.serial, 0, "causality:sect_register", "causality:sect_register", site.key(), this.detail.toString(), Map.copyOf(this.reads)));
     }
 
     void run(String signal, long parent) {
@@ -162,79 +158,10 @@ final class Turn {
                     if (!level.equals("normal")) this.levels.put(this.serial, level);
                     this.objects.finish(level);
                     String log = level.equals("none") ? "" : this.summaries.getOrDefault(this.serial, this.detail.toString());
-                    this.records.add(new Entry(this.serial, input.parent, this.rule, input.signal, this.owner, log,
-                            Map.copyOf(this.reads)));
+                    this.records.add(new Entry(this.serial, input.parent, this.rule, input.signal, this.owner, log, Map.copyOf(this.reads)));
                     this.explanations.add(this.rule + " matched: " + log);
                 }
             }
-        }
-    }
-
-    record ReadView(Context context) implements BuiltinCondition.Evaluator {
-        @Override
-        public boolean evaluate(BuiltinCondition condition) {
-            return this.context.evaluate(condition);
-        }
-
-        @Override
-        public long tick() {
-            return this.context.tick();
-        }
-
-        @Override
-        public String owner() {
-            return this.context.owner();
-        }
-
-        @Override
-        public Object fact(String local) {
-            return this.context.fact(local);
-        }
-    }
-
-    record Context(Turn turn, String prefix, String scope, String selection) implements BuiltinEffect.Executor, BuiltinCondition.Evaluator {
-        @Override
-        public boolean evaluate(BuiltinCondition condition) {
-            return Rules.from(this).condition(condition, 0).test(this.turn);
-        }
-
-        @Override
-        public void execute(BuiltinEffect effect) {
-            Rules.from(this).effect(effect, this.turn.plan.catalog(), this.scope, this.selection).accept(this.turn);
-        }
-
-        private String key(String local) {
-            String key = this.prefix + DefinitionFields.local(local);
-            if (!this.turn.plan.defaults().containsKey(key)) throw new IllegalArgumentException("Unknown fact " + key);
-            return key;
-        }
-
-        @Override
-        public long tick() {
-            return this.turn.time;
-        }
-
-        @Override
-        public String owner() {
-            return this.turn.owner;
-        }
-
-        @Override
-        public Object fact(String local) {
-            return this.turn.read(this.key(local));
-        }
-
-        @Override
-        public void set(String local, Object value) {
-            String key = this.key(local);
-            if (!this.turn.plan.defaults().get(key).getClass().isInstance(value) || value instanceof String s && s.length() > 512)
-                throw new IllegalArgumentException("Invalid value for " + key);
-            this.turn.write(key, value);
-        }
-
-        @Override
-        public void signal(String id) {
-            this.turn.emit(Identifier.parse(id).toString());
         }
     }
 
@@ -324,15 +251,12 @@ final class Turn {
 
     FormulaContext formula(String slot) {
         if (this.player == null) throw new IllegalStateException("Online actor required");
-        return new FormulaContext(Map.of(), RandomSource.create(this.roll(slot, Integer.MAX_VALUE)), this.player.registryAccess(),
-                this.player, this.player, this.player, null, false);
+        return new FormulaContext(Map.of(), RandomSource.create(this.roll(slot, Integer.MAX_VALUE)), this.player.registryAccess(), this.player, this.player, this.player, null, false);
     }
 
     FormulaContext formulaForPayment() {
         if (this.player == null) throw new IllegalStateException("Online payer required");
-        return new FormulaContext(Map.of(), RandomSource.create(SeededDraw.draw(
-                this.seed, "payment/" + this.origin.actor() + "/" + this.time, Integer.MAX_VALUE)),
-                this.player.registryAccess(), this.player, this.player, this.player, null, false);
+        return new FormulaContext(Map.of(), RandomSource.create(SeededDraw.draw(this.seed, "payment/" + this.origin.actor() + "/" + this.time, Integer.MAX_VALUE)), this.player.registryAccess(), this.player, this.player, this.player, null, false);
     }
 
     void payment(String operation, String key, int amount) {
@@ -343,5 +267,105 @@ final class Turn {
     void action(EntityAction action) {
         FormulaContext context = this.formula("action/" + this.actions.size());
         this.actions.add(() -> action.execute(this.player, context));
+    }
+
+    record Input(String signal, long parent) {
+    }
+
+    record Entry(long id, long parent, String rule, String signal, String owner, String detail,
+                 Map<String, Long> reads) {
+    }
+
+    record Timer(String key, long due, long parent, String signal) {
+    }
+
+    record ReadView(Context context) implements BuiltinCondition.Evaluator {
+        @Override
+        public Map<String, Object> inputs() {
+            return this.context.inputs();
+        }
+
+        @Override
+        public String actorId() {
+            return this.context.actorId();
+        }
+
+        @Override
+        public boolean evaluate(BuiltinCondition condition) {
+            return this.context.evaluate(condition);
+        }
+
+        @Override
+        public long tick() {
+            return this.context.tick();
+        }
+
+        @Override
+        public String owner() {
+            return this.context.owner();
+        }
+
+        @Override
+        public Object fact(String local) {
+            return this.context.fact(local);
+        }
+    }
+
+    record Context(Turn turn, String prefix, String scope,
+                   String selection) implements BuiltinEffect.Executor, BuiltinCondition.Evaluator {
+        @Override
+        public boolean evaluate(BuiltinCondition condition) {
+            return Rules.from(this).condition(condition, 0).test(this.turn);
+        }
+
+        @Override
+        public void execute(BuiltinEffect effect) {
+            Rules.from(this).effect(effect, this.turn.plan.catalog(), this.scope, this.selection).accept(this.turn);
+        }
+
+        @Override
+        public Map<String, Object> inputs() {
+            return this.turn.request == null ? Map.of() : this.turn.request.facts();
+        }
+
+        @Override
+        public String actorId() {
+            if (this.turn.request != null) return this.turn.request.actorId();
+            return this.turn.origin.actor() == null ? "" : "player:" + this.turn.origin.actor();
+        }
+
+        private String key(String local) {
+            String key = this.prefix + DefinitionFields.local(local);
+            if (!this.turn.plan.defaults().containsKey(key)) throw new IllegalArgumentException("Unknown fact " + key);
+            return key;
+        }
+
+        @Override
+        public long tick() {
+            return this.turn.time;
+        }
+
+        @Override
+        public String owner() {
+            return this.turn.owner;
+        }
+
+        @Override
+        public Object fact(String local) {
+            return this.turn.read(this.key(local));
+        }
+
+        @Override
+        public void set(String local, Object value) {
+            String key = this.key(local);
+            if (!this.turn.plan.defaults().get(key).getClass().isInstance(value) || value instanceof String s && s.length() > 512)
+                throw new IllegalArgumentException("Invalid value for " + key);
+            this.turn.write(key, value);
+        }
+
+        @Override
+        public void signal(String id) {
+            this.turn.emit(Identifier.parse(id).toString());
+        }
     }
 }

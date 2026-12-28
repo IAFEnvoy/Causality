@@ -3,6 +3,7 @@ package com.iafenvoy.causalitytest.probe;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.iafenvoy.causality.Causality;
 import com.iafenvoy.causality.api.RuleApi;
 import com.iafenvoy.causality.data.event.EventDefinition;
 import com.iafenvoy.causality.registry.CausalityRegistries;
@@ -39,9 +40,9 @@ final class RuleTests {
         JsonElement encoded = EventDefinition.CODEC.encodeStart(ops, decoded).getOrThrow();
         h.assertTrue(encoded.equals(event), "typed rules did not round trip");
         h.assertTrue(RuleApi.Effect.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString("{\"set\":[\"n\",1]}")).isError(), "legacy rule accepted");
-        h.assertTrue(CausalityRegistries.CONDITION_TYPE.containsKey(Identifier.parse("causality:all")), "missing built-in condition");
-        h.assertTrue(CausalityRegistries.EFFECT_TYPE.containsKey(Identifier.parse("causality:spawn")), "missing object effect");
-        h.assertTrue(CausalityRegistries.SELECTOR_TYPE.containsKey(Identifier.parse("causality:pair")), "missing built-in selector");
+        h.assertTrue(CausalityRegistries.CONDITION_TYPE.containsKey(Identifier.fromNamespaceAndPath(Causality.MOD_ID, "all")), "missing built-in condition");
+        h.assertTrue(CausalityRegistries.EFFECT_TYPE.containsKey(Identifier.fromNamespaceAndPath(Causality.MOD_ID, "spawn")), "missing object effect");
+        h.assertTrue(CausalityRegistries.SELECTOR_TYPE.containsKey(Identifier.fromNamespaceAndPath(Causality.MOD_ID, "pair")), "missing built-in selector");
         h.assertTrue(plan.version().equals(TestProgram.compile(profile, event).version()), "unstable version");
         h.succeed();
     }

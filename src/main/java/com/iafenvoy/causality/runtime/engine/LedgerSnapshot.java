@@ -1,5 +1,6 @@
 package com.iafenvoy.causality.runtime.engine;
 
+import com.iafenvoy.causality.api.HistoryPage.Location;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
 import com.iafenvoy.causality.data.history.HistoricalName;
 import com.iafenvoy.causality.data.world.Geography;
@@ -13,14 +14,15 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 
-import java.util.*;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 record LedgerSnapshot(long clock, long seed, Scheduler scheduler, OfflineContinents continents,
-                      Optional<List<Point>> frame,
-                      List<Reform> reforms,
-                      Map<String, Site> sites, Map<String, Long> surveys, ObjectStore objects,
-                      Journal journal, FactStore facts, PlayerStore players, TimelineProgress progress,
-                      Optional<Compatibility.Binding> binding, Optional<WorldCalendar> calendar) {
+                      Optional<List<Point>> frame, List<Reform> reforms, Map<String, Site> sites,
+                      Map<String, Long> surveys, ObjectStore objects, Journal journal, FactStore facts,
+                      PlayerStore players, TimelineProgress progress, Optional<Compatibility.Binding> binding,
+                      Optional<WorldCalendar> calendar, Optional<SettlementLog> settlements) {
     static final Codec<List<Reform>> REFORMS = Reform.CODEC.listOf();
     static final Codec<LedgerSnapshot> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.optionalFieldOf("clock", 0L).forGetter(LedgerSnapshot::clock),
@@ -37,7 +39,8 @@ record LedgerSnapshot(long clock, long seed, Scheduler scheduler, OfflineContine
             PlayerStore.CODEC.fieldOf("players").forGetter(LedgerSnapshot::players),
             TimelineProgress.CODEC.fieldOf("progress").forGetter(LedgerSnapshot::progress),
             Compatibility.Binding.CODEC.optionalFieldOf("binding").forGetter(LedgerSnapshot::binding),
-            WorldCalendar.BASE_CODEC.optionalFieldOf("calendar").forGetter(LedgerSnapshot::calendar)
+            WorldCalendar.BASE_CODEC.optionalFieldOf("calendar").forGetter(LedgerSnapshot::calendar),
+            SettlementLog.CODEC.optionalFieldOf("settlements").forGetter(LedgerSnapshot::settlements)
     ).apply(i, LedgerSnapshot::new));
 
     record Point(String dimension, int x, int z, Optional<Integer> bx, Optional<Integer> bz) {
@@ -54,8 +57,7 @@ record LedgerSnapshot(long clock, long seed, Scheduler scheduler, OfflineContine
         }
 
         Ledger.Origin origin() {
-            return new Ledger.Origin(
-                    null, "", this.dimension, this.x, this.z, null, this.bx.orElse(16 * this.x + 8), this.bz.orElse(16 * this.z + 8));
+            return new Ledger.Origin(null, "", this.dimension, this.x, this.z, null, this.bx.orElse(16 * this.x + 8), this.bz.orElse(16 * this.z + 8));
         }
     }
 
@@ -73,8 +75,7 @@ record LedgerSnapshot(long clock, long seed, Scheduler scheduler, OfflineContine
         }
 
         WorldCalendar.Change resolve(WorldCalendar base) {
-            return new WorldCalendar.Change(
-                    this.tick, this.source, new WorldCalendar.Era(this.id, this.name, base.at(this.tick).year()), this.generated);
+            return new WorldCalendar.Change(this.tick, this.source, new WorldCalendar.Era(this.id, this.name, base.at(this.tick).year()), this.generated);
         }
     }
 
@@ -96,9 +97,12 @@ record LedgerSnapshot(long clock, long seed, Scheduler scheduler, OfflineContine
             return new Site(first, s.name(), s.tier(), s.generated(), o.dimension(), o.blockX(), o.blockZ(), o.geography());
         }
 
+        Location location() {
+            return new Location(this.dimension, this.x, this.z, this.place);
+        }
+
         SectSite resolve(String key) {
-            return new SectSite(key, this.name, this.tier, this.generated,
-                    new Ledger.Origin(null, "", this.dimension, this.x >> 4, this.z >> 4, this.place, this.x, this.z));
+            return new SectSite(key, this.name, this.tier, this.generated, new Ledger.Origin(null, "", this.dimension, this.x >> 4, this.z >> 4, this.place, this.x, this.z));
         }
     }
 
@@ -110,8 +114,7 @@ record LedgerSnapshot(long clock, long seed, Scheduler scheduler, OfflineContine
                 Codec.INT.fieldOf("x").forGetter(Ledger.Origin::x),
                 Codec.INT.fieldOf("z").forGetter(Ledger.Origin::z),
                 Geography.OPTIONAL.forGetter(o -> Optional.ofNullable(o.geography()))
-        ).apply(i, (actor, name, dimension, x, z, place) -> new Ledger.Origin(actor.orElse(null),
-                name, dimension, x, z).located(place.orElse(null))));
+        ).apply(i, (actor, name, dimension, x, z, place) -> new Ledger.Origin(actor.orElse(null), name, dimension, x, z).located(place.orElse(null))));
         static final Codec<Scheduled> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.LONG.fieldOf("due").forGetter(Scheduled::due),
                 Codec.LONG.fieldOf("parent").forGetter(Scheduled::parent),

@@ -99,7 +99,7 @@ public final class CausalityTests {
                                         ResourceKey.create(Registries.TEST_FUNCTION, key),
                                         new TestData<>(
                                                 env,
-                                                Identifier.parse("saturn:gametest/empty"),
+                                                Identifier.parse("causality_test:gametest/empty"),
                                                 name.equals("atlas") ? 50000 : 100,
                                                 0,
                                                 true)));
