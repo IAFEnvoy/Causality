@@ -5,6 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.stream.JsonWriter;
 import com.iafenvoy.causality.Causality;
+import com.iafenvoy.causality.api.HistoryPage;
 import com.iafenvoy.causality.api.ScopedHistory;
 import com.iafenvoy.causality.data.calendar.WorldCalendar;
 import com.iafenvoy.causality.data.world.Geography;
@@ -18,6 +19,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 
+import java.io.BufferedWriter;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,12 +30,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.*;
 
 /**
- * Capture once on the game thread. Only the private copy is visited by the writer.
+ * Capture once on the game thread. Only the private ledger copy and immutable pages are visited by the writer.
  */
 public final class GraphExport implements AutoCloseable {
     private static final Gson JSON = new Gson();
@@ -48,7 +48,10 @@ public final class GraphExport implements AutoCloseable {
         }
         MinecraftServer server = ServerRuntime.server();
         CompoundTag snapshot = Ledger.get().exportCopy();
-        List<ScopedHistory.Entry> scoped = ScopedHistory.of(server).graphEntries();
+        ScopedHistory history = ScopedHistory.of(server);
+        long highWater = history.highWater();
+        boolean paged = highWater > 8192;
+        List<ScopedHistory.Entry> scoped = paged ? List.of() : history.graphEntries();
         Path root = server.getServerDirectory().resolve("causality-exports");
         String world = server.getWorldData().getLevelName();
         if (this.writer == null)
@@ -57,8 +60,10 @@ public final class GraphExport implements AutoCloseable {
         this.running = this.writer.submit(() -> {
             try {
                 Path path = write(snapshot, world, root, scoped).toAbsolutePath().normalize();
-                Causality.LOGGER.info("Event graph: {}", path);
-                server.execute(() -> source.sendSuccess(() -> Component.translatable(PREFIX + "done", path.toString()), false));
+                Path archive = paged ? writeHistoryPages(server, root, highWater) : null;
+                Causality.LOGGER.info("Event graph: {}{}", path, archive == null ? "" : " and " + archive);
+                String output = archive == null ? path.toString() : path + " · " + archive;
+                server.execute(() -> source.sendSuccess(() -> Component.translatable(PREFIX + "done", output), false));
             } catch (Exception ex) {
                 Causality.LOGGER.error("Graph export failed", ex);
                 server.execute(() -> source.sendFailure(Component.translatable(PREFIX + "failed")));
@@ -67,8 +72,49 @@ public final class GraphExport implements AutoCloseable {
         return 1;
     }
 
+    private static Path writeHistoryPages(MinecraftServer server, Path root, long highWater) throws Exception {
+        Files.createDirectories(root);
+        String stamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").format(LocalDateTime.now());
+        Path temp = Files.createTempFile(root, ".history-", ".part");
+        try {
+            try (BufferedWriter out = Files.newBufferedWriter(temp)) {
+                long cursor = 0;
+                while (cursor < highWater) {
+                    long after = cursor;
+                    CompletableFuture<HistoryPage<ScopedHistory.Entry>> future = new CompletableFuture<>();
+                    server.execute(() -> {
+                        if (future.isCancelled()) return;
+                        try {
+                            future.complete(ScopedHistory.of(server).graphPage(after, 512, highWater));
+                        } catch (RuntimeException failure) {
+                            future.completeExceptionally(failure);
+                        }
+                    });
+                    HistoryPage<ScopedHistory.Entry> page = future.get(30, TimeUnit.SECONDS);
+                    if (page.gap()) throw new IOException("History archive gap at " + after);
+                    for (ScopedHistory.Entry entry : page.entries()) {
+                        out.write(ScopedHistory.Entry.CODEC.encodeStart(JsonOps.INSTANCE, entry).getOrThrow().toString());
+                        out.write('\n');
+                    }
+                    if (page.nextCursor() <= cursor)
+                        throw new IOException("History export did not advance at " + cursor);
+                    cursor = page.nextCursor();
+                }
+            }
+            Path target = root.resolve("history-" + stamp + ".ndjson");
+            for (int i = 0; Files.exists(target); i++)
+                target = root.resolve("history-" + stamp + "-" + (i + 1) + ".ndjson");
+            return Files.move(temp, target);
+        } catch (Exception failure) {
+            cleanup(temp, failure);
+            throw failure;
+        }
+    }
+
     @Override
     public void close() {
+        // The exporter may be waiting for a server-thread page during shutdown.
+        if (this.running != null) this.running.cancel(true);
         if (this.writer != null) this.writer.close();
         this.writer = null;
         this.running = null;

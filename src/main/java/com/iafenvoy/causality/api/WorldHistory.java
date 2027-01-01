@@ -26,6 +26,36 @@ public final class WorldHistory {
         return ScopedHistory.of(ServerRuntime.server()).query(scope, from, through, knownAt);
     }
 
+    /**
+     * Bounded append-order history read. The cursor is the next archive offset and remains stable
+     * while new entries are appended. Capture highWater on the first page to bound a multi-page read.
+     */
+    public HistoryPage<ScopedHistory.Entry> historyPage(ScopedHistory.Scope scope, Identifier kind, String parent, long from, long through, long knownAt, long after, int limit) {
+        return ScopedHistory.of(ServerRuntime.server()).queryPage(scope, kind, parent, from, through, knownAt, after, limit);
+    }
+
+    /**
+     * Use the first page's highWater for subsequent pages on this branch.
+     */
+    public HistoryPage<ScopedHistory.Entry> historyPage(ScopedHistory.Scope scope, Identifier kind, String parent, long from, long through, long knownAt, long after, int limit, long highWater) {
+        return ScopedHistory.of(ServerRuntime.server()).queryPage(scope, kind, parent, from, through, knownAt, after, limit, highWater);
+    }
+
+    /**
+     * Recent matching entries, returned newest append first without assembling the whole archive.
+     */
+    public HistoryPage<ScopedHistory.Entry> recentHistoryPage(ScopedHistory.Scope scope, Identifier kind, String parent, long from, long through, long knownAt, long before, int limit) {
+        return ScopedHistory.of(ServerRuntime.server()).recentPage(scope, kind, parent, from, through, knownAt, before, limit);
+    }
+
+    public HistoryPage<ScopedHistory.Entry> causalHistoryPage(String parent, long after, int limit) {
+        return ScopedHistory.of(ServerRuntime.server()).causalPage(parent, after, limit);
+    }
+
+    public HistoryPage<ScopedHistory.Entry> graphHistoryPage(long after, int limit, long highWater) {
+        return ScopedHistory.of(ServerRuntime.server()).graphPage(after, limit, highWater);
+    }
+
     public Optional<RegionalHistory> regionalHistory(String key) {
         return Ledger.get().regionalHistory(key);
     }

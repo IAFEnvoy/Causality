@@ -1,26 +1,19 @@
 package com.iafenvoy.causality.api;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.SplittableRandom;
-import java.util.TreeMap;
-import java.util.UUID;
+import java.util.*;
 
 public final class RegionalApiTest {
-    public static void main(String[] args) {
+    static void main(String[] args) {
         addressIndex();
         seededSelection();
         System.out.println("PASS regional API: address replay, incremental polling and legacy seeded selection");
     }
 
     private static void addressIndex() {
-        var streams = new Streams();
-        var daily = new AddressIndex();
-        var batch = new AddressIndex();
+        Streams streams = new Streams();
+        AddressIndex daily = new AddressIndex();
+        AddressIndex batch = new AddressIndex();
         streams.lives.add(new HistoryPage.Life("10", "sect", -9, 1, true));
         streams.addresses.add(new HistoryPage.Address("10", "home", -9, 1, true, true));
         check(streams.poll(daily) == AddressIndex.Update.REBUILT, "initial replay");
@@ -45,7 +38,7 @@ public final class RegionalApiTest {
         check(List.copyOf(daily.ids()).equals(List.of("10", "2")), "sorted ids");
         check(daily.firstVisible().equals(Map.of("home", -9L, "away", 8L)), "raw first visibility");
 
-        var reopened = new AddressIndex();
+        AddressIndex reopened = new AddressIndex();
         streams.poll(reopened);
         reopened.acknowledgeThrough(0);
         same(daily, reopened);
@@ -79,8 +72,8 @@ public final class RegionalApiTest {
         private final List<HistoryPage.Calibration> fixes = new ArrayList<>();
 
         AddressIndex.Update poll(AddressIndex index) {
-            return index.poll(generation, after -> page(lives, after),
-                    after -> page(addresses, after), after -> page(fixes, after));
+            return index.poll(this.generation, after -> page(this.lives, after),
+                    after -> page(this.addresses, after), after -> page(this.fixes, after));
         }
 
         private static <T> HistoryPage<T> page(List<T> rows, long after) {
@@ -97,28 +90,28 @@ public final class RegionalApiTest {
                 new House("11", "东陆", "乙"), new House("2", "东陆", "丙"), new House("3", "东陆", "丁"),
                 new House("4", "west", "e"), new House("5", " ", "skip"));
         for (long seed : new long[]{0, 1, -17, Long.MIN_VALUE, Long.MAX_VALUE}) {
-            var actual = SeededSelection.byRegion(seed, houses, House::land, House::site, 3);
-            var groups = new TreeMap<String, List<House>>();
-            for (var h : houses) {
+            NavigableMap<String, List<SeededSelection.Pick<House>>> actual = SeededSelection.byRegion(seed, houses, House::land, House::site, 3);
+            TreeMap<String, List<House>> groups = new TreeMap<>();
+            for (House h : houses) {
                 if (!h.land().isBlank()) groups.computeIfAbsent(h.land(), unused -> new ArrayList<>()).add(h);
             }
             check(List.copyOf(actual.keySet()).equals(List.copyOf(groups.keySet())), "continent order and blank filtering");
             groups.forEach((land, rows) -> {
                 rows.sort(Comparator.comparing(h -> legacyHash(seed + "/" + land + "/" + h.site())));
-                var picks = actual.get(land);
+                List<SeededSelection.Pick<House>> picks = actual.get(land);
                 int rotation = Math.floorMod(UUID.fromString(legacyHash(seed + "/" + land)).getLeastSignificantBits(), 3);
                 check(rotation == Math.floorMod(SeededSelection.regionSeed(seed, land), 3), "theme rotation");
                 check(picks.size() == Math.min(3, rows.size()), "per-region count");
                 for (int i = 0; i < picks.size(); i++) {
-                    var h = rows.get(i);
-                    var pick = picks.get(i);
+                    House h = rows.get(i);
+                    SeededSelection.Pick<House> pick = picks.get(i);
                     check(pick.candidate() == h && pick.next() == rows.get((i + 1) % rows.size()), "candidate and partner");
-                    var old = new SplittableRandom(UUID.fromString(legacyHash(seed + "/" + land + "/" + h.site())).getMostSignificantBits());
-                    var current = pick.random();
+                    SplittableRandom old = new SplittableRandom(UUID.fromString(legacyHash(seed + "/" + land + "/" + h.site())).getMostSignificantBits());
+                    SplittableRandom current = pick.random();
                     for (int draw = 0; draw < 8; draw++) {
                         check(current.nextLong() == old.nextLong(), "RNG sequence");
                     }
-                    var token = land + "/" + h.site() + "/" + h.id();
+                    String token = land + "/" + h.site() + "/" + h.id();
                     check(SeededSelection.stableId(token).toString().equals(legacyHash(token)), "existing book token");
                 }
             });

@@ -1,5 +1,6 @@
 package com.iafenvoy.causality.command.server;
 
+import com.iafenvoy.causality.api.ScopedHistory;
 import com.iafenvoy.causality.command.ServerCommandManager;
 import com.iafenvoy.causality.runtime.engine.Ledger;
 import com.iafenvoy.causality.runtime.engine.Program;
@@ -72,6 +73,6 @@ public final class DiagnosticsCommand {
         Ledger ledger = Ledger.get();
         Program compiled = Program.load(server.registryAccess(), Identifier.parse(ledger.profile("")));
         ledger.validateVersion(compiled.version());
-        return report(c.getSource(), compiled.version() + " tick=" + ledger.time() + " events=" + ledger.serial() + " publicHistory=" + com.iafenvoy.causality.api.ScopedHistory.of(server).graphEntries().size() + " pending=" + ledger.pending() + " failed=" + ledger.failures());
+        return report(c.getSource(), compiled.version() + " tick=" + ledger.time() + " events=" + ledger.serial() + " scopedHistory=" + ScopedHistory.of(server).highWater() + " pending=" + ledger.pending() + " failed=" + ledger.failures());
     }
 }

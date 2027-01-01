@@ -3,6 +3,7 @@ package com.iafenvoy.causalitytest.probe;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.iafenvoy.causality.api.HistoryPage;
 import com.iafenvoy.causality.data.event.EventInstance;
 import com.iafenvoy.causality.runtime.engine.Ledger;
 import com.iafenvoy.causality.runtime.engine.Program;
@@ -131,10 +132,10 @@ public final class InstanceTests {
 
     private static void verifySettlement(GameTestHelper h, Program plan) {
         Ledger ledger = fresh(plan);
-        var id = Identifier.parse("fixture:economy");
-        var clues = Identifier.parse("fixture:clues");
-        var ordered = fresh(plan);
-        ordered.registerParticipant(clues, java.util.Set.of(id), (start, water, end) -> {
+        Identifier id = Identifier.parse("fixture:economy");
+        Identifier clues = Identifier.parse("fixture:clues");
+        Ledger ordered = fresh(plan);
+        ordered.registerParticipant(clues, Set.of(id), (start, water, end) -> {
             h.assertTrue(ordered.settlement().participants().get(id) == end, "dependency unfinished");
             return end;
         });
@@ -145,7 +146,7 @@ public final class InstanceTests {
             h.assertTrue(!ordered.skipping(), "invalid skip changed clock");
         }
         try {
-            ordered.registerParticipant(id, java.util.Set.of(clues), (start, water, end) -> end);
+            ordered.registerParticipant(id, Set.of(clues), (start, water, end) -> end);
             h.fail("cycle accepted");
         } catch (IllegalArgumentException expected) {
             h.assertTrue(!ordered.skipping(), "cycle changed clock");
@@ -154,16 +155,16 @@ public final class InstanceTests {
         ordered.skip(3);
         for (int i = 0; i < 12 && ordered.time() < 3; i++) ordered.tick(plan);
         ordered.tick(plan);
-        var checkpoint = ordered.snapshot();
-        var restored = new Ledger(checkpoint);
-        restored.registerParticipant(clues, java.util.Set.of(id), (start, water, end) -> end);
+        CompoundTag checkpoint = ordered.snapshot();
+        Ledger restored = new Ledger(checkpoint);
+        restored.registerParticipant(clues, Set.of(id), (start, water, end) -> end);
         h.assertTrue(restored.pendingSettlement().orElseThrow().equals(id), "missing provider not visible");
         restored.tick(plan);
         h.assertTrue(restored.settlement().blocked().orElseThrow().equals(id), "missing provider ignored");
         restored.registerParticipant(id, (start, water, end) -> water + 1);
         for (int i = 0; i < 3; i++) restored.tick(plan);
         h.assertTrue(!restored.skipping() && restored.time() == 3, "late registration did not resume");
-        var rewind = new Ledger(checkpoint);
+        Ledger rewind = new Ledger(checkpoint);
         h.assertTrue(rewind.skipping() && rewind.settlement().participants().get(id) == 1L
                 && rewind.settlement().participants().get(clues) == 0L, "future progress leaked into checkpoint");
         for (int i = 0; i < 12 && ordered.skipping(); i++) ordered.tick(plan);
@@ -197,48 +198,48 @@ public final class InstanceTests {
     }
 
     private static void verifyReceipts(GameTestHelper h, Program plan, Ledger ledger) {
-        var id = Identifier.parse("fixture:settle_north_1");
-        var request = new Request(SERIES, SERIES, "north", id, "npc:doctor", 1, "open", "unique", Map.of("count", 1, "occurred", -30L, "name", "s:1", "ok", true));
-        var before = ledger.snapshot();
-        var standalone = fresh(plan);
+        Identifier id = Identifier.parse("fixture:settle_north_1");
+        Request request = new Request(SERIES, SERIES, "north", id, "npc:doctor", 1, "open", "unique", Map.of("count", 1, "occurred", -30L, "name", "s:1", "ok", true));
+        CompoundTag before = ledger.snapshot();
+        Ledger standalone = fresh(plan);
         fire(standalone, plan, "open_north", null);
-        var join = new Request(SERIES, SERIES, "north", Identifier.parse("fixture:join_north_1"),
+        Request join = new Request(SERIES, SERIES, "north", Identifier.parse("fixture:join_north_1"),
                 "player:" + A, 1, "open", "join", Map.of());
         h.assertTrue(standalone.submit(plan, join, null).status() == Status.ACCEPTED
                 && row(standalone, "north", 1).results().containsKey("player:" + A), "choice and actor");
         standalone.skip(10);
         h.assertTrue(standalone.session().skipping() && standalone.session().entryTick() == 0
                 && standalone.submit(plan, request, null).status() == Status.BUSY, "skip input fence");
-        var filtered = ledger.committed(0, 1, Set.of(Identifier.parse("fixture:missing")));
+        Page filtered = ledger.committed(0, 1, Set.of(Identifier.parse("fixture:missing")));
         h.assertTrue(filtered.entries().isEmpty() && filtered.nextCursor() > 0, "filtered cursor");
         h.assertTrue(ledger.committed(0, 1, Set.of()).nextCursor() == 1, "same tick paging");
-        var wrong = new Request(SERIES, SERIES, "north", id, "npc:doctor", 1, "open", "unique", Map.of("count", "1", "occurred", -30L, "name", "s:1", "ok", true));
+        Request wrong = new Request(SERIES, SERIES, "north", id, "npc:doctor", 1, "open", "unique", Map.of("count", "1", "occurred", -30L, "name", "s:1", "ok", true));
         h.assertTrue(ledger.submit(plan, wrong, null).status() == Status.REJECTED, "type");
-        var other = new Request(SERIES, SERIES, "south", id, "npc:doctor", 1, "open", "unique", request.facts());
+        Request other = new Request(SERIES, SERIES, "south", id, "npc:doctor", 1, "open", "unique", request.facts());
         h.assertTrue(ledger.submit(plan, other, null).status() == Status.REJECTED, "scope");
         ledger.explain(plan, Ledger.Origin.WORLD, id.toString(), null);
         h.assertTrue(ledger.snapshot().equals(before), "preview/rejection must not commit");
-        var cursor = ledger.committed(0, 32, Set.of()).nextCursor();
-        var result = ledger.submit(plan, request, null);
+        long cursor = ledger.committed(0, 32, Set.of()).nextCursor();
+        Response result = ledger.submit(plan, request, null);
         h.assertTrue(result.status() == Status.ACCEPTED, "submit " + result);
         ledger = restore(h, ledger);
-        var fact = ledger.historicalFact(result.receipt().orElseThrow().eventId()).orElseThrow();
+        HistoryPage.Fact fact = ledger.historicalFact(result.receipt().orElseThrow().eventId()).orElseThrow();
         h.assertTrue(fact.occurredTick() == -30 && fact.committedTick() == result.receipt().orElseThrow().tick()
                 && fact.facts().equals(request.facts()) && new Ledger(before).historicalFact(fact.eventId()).isEmpty(),
                 "dual time or typed payload");
-        var replay = ledger.submit(plan, request, null);
+        Response replay = ledger.submit(plan, request, null);
         h.assertTrue(replay.status() == Status.DUPLICATE && replay.receipt().equals(result.receipt()), "receipt recovery");
         h.assertTrue(ledger.submit(plan, other, null).status() == Status.REJECTED, "request reuse");
-        var stale = new Request(SERIES, SERIES, "north", id, "npc:doctor", 1, "open", "new", request.facts());
+        Request stale = new Request(SERIES, SERIES, "north", id, "npc:doctor", 1, "open", "new", request.facts());
         h.assertTrue(ledger.submit(plan, stale, null).status() == Status.STALE, "race");
-        var page = ledger.committed(cursor, 1, Set.of(SERIES));
-        var item = page.entries().getFirst();
+        Page page = ledger.committed(cursor, 1, Set.of(SERIES));
+        Entry item = page.entries().getFirst();
         h.assertTrue(!page.gap() && item.eventId() == result.receipt().orElseThrow().eventId()
                 && item.actors().contains("npc:doctor") && item.results().size() == 2
                 && item.tick() == ledger.effectiveTick(SERIES, "north", 1, "finished").orElseThrow()
                 && item.tick() < row(ledger, "north", 1).due(), "early finish");
         h.assertTrue(ledger.committed(page.nextCursor(), 1, Set.of()).entries().isEmpty(), "duplicate row");
-        var reverted = new Ledger(before);
+        Ledger reverted = new Ledger(before);
         h.assertTrue(reverted.committed(page.nextCursor(), 1, Set.of()).gap()
                 && reverted.effectiveTick(SERIES, "north", 1, "finished").isEmpty()
                 && reverted.submit(plan, request, null).status() == Status.ACCEPTED, "snapshot rewind");
